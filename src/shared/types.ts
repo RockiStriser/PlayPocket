@@ -8,7 +8,57 @@ export type GameId =
   | 'soccer'
   | 'basketball';
 
-export type SmashSport = 'tennis' | 'badminton';
+export type SmashSport = 'tennis' | 'badminton' | 'pong';
+
+export interface GameMapOption {
+  id: string;
+  name: string;
+  tagline: string;
+  accentHex: string;
+}
+
+export const GAME_MAPS: Record<GameId, GameMapOption[]> = {
+  bowling: [
+    { id: 'classic', name: 'Maple Lounge', tagline: 'Lintasan kayu maple klasik & neon biru', accentHex: '#F59E0B' },
+    { id: 'cyber', name: 'Cyber Neon Alley', tagline: 'Arena malam futuristik dengan lampu magenta-cyan', accentHex: '#06B6D4' },
+    { id: 'bamboo', name: 'Zen Bamboo Alley', tagline: 'Nuansa bambu hangat & lentera giok', accentHex: '#10B981' },
+  ],
+  smash: [
+    { id: 'emerald', name: 'Emerald Stadium', tagline: 'Lapangan hijau turnamen di tengah taman pinus', accentHex: '#10B981' },
+    { id: 'clay', name: 'Sunset Clay Arena', tagline: 'Lapangan tanah liat merah di bawah cahaya senja', accentHex: '#F97316' },
+    { id: 'midnight', name: 'Midnight Neon Court', tagline: 'Arena gelap bercahaya neon ideal untuk Pong & Smash', accentHex: '#38BDF8' },
+  ],
+  racing: [
+    { id: 'meadow', name: 'Emerald GP Circuit', tagline: 'Sirkuit lembah hijau klasik dengan tikungan cepat', accentHex: '#22C55E' },
+    { id: 'canyon', name: 'Sunset Canyon Loop', tagline: 'Sirkuit ngarai gurun cepat dengan tikungan lebar', accentHex: '#F97316' },
+    { id: 'frost', name: 'Alpine Frost Peak', tagline: 'Trek pegunungan bersalju dengan S-curve teknis', accentHex: '#38BDF8' },
+  ],
+  fishing: [
+    { id: 'sunset', name: 'Golden Sunset Lake', tagline: 'Danau senja keemasan dengan dermaga kayu hangat', accentHex: '#F59E0B' },
+    { id: 'mist', name: 'Misty Alpine Fjord', tagline: 'Teluk kabut pegunungan batu & air safir dalam', accentHex: '#0EA5E9' },
+    { id: 'sakura', name: 'Sakura Twilight Pond', tagline: 'Kolam malam bunga sakura & cahaya lentera', accentHex: '#F43F5E' },
+  ],
+  quiz: [
+    { id: 'studio', name: 'Prime-Time Studio', tagline: 'Panggung TV malam bernuansa biru & emas', accentHex: '#0EA5E9' },
+    { id: 'cyber', name: 'Cyber Trivia Dome', tagline: 'Kubah kuis neon ungu-cyan berenergi tinggi', accentHex: '#8B5CF6' },
+    { id: 'royal', name: 'Royal Golden Hall', tagline: 'Aula megah beludru merah & panggung emas', accentHex: '#F59E0B' },
+  ],
+  golf: [
+    { id: 'parkland', name: 'Green Parkland', tagline: 'Padang rumput hijau dengan kolam & pepohonan pinus', accentHex: '#22C55E' },
+    { id: 'desert', name: 'Oasis Dunes', tagline: 'Padang gurun pasir keemasan dengan rintangan oasis', accentHex: '#F59E0B' },
+    { id: 'night', name: 'Neon Glow Links', tagline: 'Lapangan golf malam dengan rel & bendera bercahaya', accentHex: '#06B6D4' },
+  ],
+  soccer: [
+    { id: 'night', name: 'Championship Night', tagline: 'Stadion malam berstandar juara di bawah sorot lampu', accentHex: '#38BDF8' },
+    { id: 'day', name: 'Sunny Derby Pitch', tagline: 'Pertandingan sore cerah di rumput stadion terbuka', accentHex: '#84CC16' },
+    { id: 'street', name: 'Rooftop Street Cage', tagline: 'Arena futsal atap kota dengan pagar & lampu senja', accentHex: '#F97316' },
+  ],
+  basketball: [
+    { id: 'pro', name: 'Hardwood Pro Arena', tagline: 'Arena indoor kayu parket standar kejuaraan', accentHex: '#F97316' },
+    { id: 'street', name: 'Sunset Streetball', tagline: 'Lapangan beton atap gedung di sore keemasan', accentHex: '#F59E0B' },
+    { id: 'neon', name: 'Cyber Dunk Dome', tagline: 'Lapangan hitam glossy dengan garis & ring neon LED', accentHex: '#06B6D4' },
+  ],
+};
 
 export type RoomPhase = 'LOBBY' | 'TUTORIAL_OVERLAY' | 'IN_GAME' | 'PODIUM';
 
@@ -78,14 +128,14 @@ export const GAMES_CATALOG: GameCatalogItem[] = [
   {
     id: 'smash',
     title: 'Smash Court',
-    subtitle: 'Duel Tennis atau Badminton cepat dengan deteksi ayunan raket.',
+    subtitle: 'Duel Tennis, Badminton, atau Pong 3D! Miringkan HP untuk bergerak & ayun raket.',
     playersLabel: '1–4 Pemain (1v1 / 2v2)',
-    sensorLabel: 'Ayun Raket HP',
+    sensorLabel: 'Miring HP & Ayun',
     safetyWarning: true,
     tutorialSteps: [
-      'Pegang HP erat seperti gagang raket (gunakan tali casing bila ada).',
-      'Geser atau ketuk kiri/kanan untuk memposisikan karakter di lapangan.',
-      'Ayunkan HP ke depan saat bola masuk lingkaran target untuk Smash!',
+      'Miringkan HP ke kiri atau kanan (atau tekan panah) untuk menggeser pemain/paddle.',
+      'Di Tennis & Badminton, ayunkan HP saat bola masuk lingkaran target untuk Smash!',
+      'Di mode Pong, pantulkan bola dengan paddle dan ayun HP untuk pukulan turbo!',
     ],
     accentHex: '#10B981',
   },
@@ -281,6 +331,7 @@ export interface RoomState {
   roomCode: string;
   phase: RoomPhase;
   selectedGame: GameId;
+  selectedMaps: Record<GameId, string>;
   smashSport: SmashSport;
   pentathlonMode: boolean;
   pentathlonQueue: GameId[];

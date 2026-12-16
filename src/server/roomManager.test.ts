@@ -92,3 +92,20 @@ test('RoomManager executes Family Quiz round lifecycle and podium awards', () =>
   assert.equal(room.state.phase, 'PODIUM');
   assert.ok(room.state.podiumAwards.length >= 1);
 });
+
+test('RoomManager tracks selectedMaps per game and supports smashSport pong', () => {
+  const mgr = new RoomManager();
+  const room = mgr.createRoom('tv_1', 'MAPS');
+  assert.equal(room.state.selectedMaps.bowling, 'classic');
+  assert.equal(room.state.selectedMaps.racing, 'meadow');
+
+  mgr.selectGame('MAPS', 'smash', { smashSport: 'pong', mapId: 'midnight' });
+  assert.equal(room.state.selectedGame, 'smash');
+  assert.equal(room.state.smashSport, 'pong');
+  assert.equal(room.state.selectedMaps.smash, 'midnight');
+
+  mgr.selectGame('MAPS', 'racing', { mapId: 'frost' });
+  assert.equal(room.state.selectedMaps.racing, 'frost');
+  // Previous game's selected map remains preserved
+  assert.equal(room.state.selectedMaps.smash, 'midnight');
+});

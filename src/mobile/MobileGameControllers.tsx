@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, RotateCcw, Home, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RotateCcw, Home, Trophy, Smartphone } from 'lucide-react';
 import {
   computeBasketballShot,
   computeBowlingThrow,
   computeGolfPutt,
+  computeSmashMoveFromTilt,
   computeSoccerKick,
   computeSteeringFromTilt,
 } from '../shared/gameLogic';
@@ -49,8 +50,13 @@ export function MobileGameControllers({
   const [reeling, setReeling] = useState(false);
   const [casted, setCasted] = useState(false);
 
-  // Smash swing cooldown
+  // Smash swing & tilt state (Tennis, Badminton, Pong)
   const lastSwingRef = useRef(0);
+  const [smashTouchDir, setSmashTouchDir] = useState(0);
+  const [smashTiltEnabled, setSmashTiltEnabled] = useState(true);
+  const smashGyroRef = useRef(0);
+  const [smashTiltPreview, setSmashTiltPreview] = useState(0);
+  const lastSentSmashDirRef = useRef(0);
 
   // Golf state
   const [golfAngle, setGolfAngle] = useState(0);
@@ -142,6 +148,10 @@ export function MobileGameControllers({
         const val = computeSteeringFromTilt(tilt);
         gyroSteerRef.current = val;
         setSteerPreview(val);
+      } else if (room.selectedGame === 'smash') {
+        const val = smashTiltEnabled ? computeSmashMoveFromTilt(gamma, beta) : 0;
+        smashGyroRef.current = val;
+        setSmashTiltPreview(val);
       }
     };
 
@@ -161,8 +171,23 @@ export function MobileGameControllers({
     soccerAimX,
     soccerAimY,
     basketAimX,
+    smashTiltEnabled,
     onEmitSensor,
   ]);
+
+  // Smash Court (Tennis / Badminton / Pong) 25Hz tilt + touch movement emitter
+  useEffect(() => {
+    if (room.phase !== 'IN_GAME' || room.selectedGame !== 'smash') return;
+    const interval = setInterval(() => {
+      const dir =
+        smashTouchDir !== 0 ? smashTouchDir : smashTiltEnabled ? smashGyroRef.current : 0;
+      if (dir !== 0 || lastSentSmashDirRef.current !== 0) {
+        lastSentSmashDirRef.current = dir;
+        onEmitSensor({ type: 'smash_move', moveDir: dir });
+      }
+    }, 40);
+    return () => clearInterval(interval);
+  }, [room.phase, room.selectedGame, smashTouchDir, smashTiltEnabled, onEmitSensor]);
 
   // Racing 25Hz (40ms) throttled emitter
   useEffect(() => {
@@ -386,65 +411,125 @@ export function MobileGameControllers({
         );
       })()}
 
-      {/* 2. SMASH COURT CONTROLLER */}
-      {room.selectedGame === 'smash' && (
-        <div className="flex-1 flex flex-col justify-between py-4 gap-4">
-          <div className="text-center">
-            <h2 className="font-display text-xl font-bold text-white">
-              Smash Court · {room.smashSport === 'tennis' ? 'Tennis' : 'Badminton'}
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Ayunkan HP saat bola mendekat atau ketuk tombol pukulan
-            </p>
-          </div>
+      {/* 2. SMASH COURT CONTROLLER (TENNIS, BADMINTON, PONG) */}
+      {room.selectedGame === 'smash' && (() => {
+        const sportTitle =
+          room.smashSport === 'tennis'
+            ? 'Tennis'
+            : room.smashSport === 'badminton'
+            ? 'Badminton'
+            : 'Pong';
+        const activeTiltVal =
+          smashTouchDir !== 0 ? smashTouchDir : smashTiltEnabled ? smashTiltPreview : 0;
 
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                navigator.vibrate?.(50);
-                onEmitSensor({ type: 'smash_swing', swingAccel: 26, shotType: 'smash' });
-              }}
-              className="min-h-[140px] rounded-3xl bg-emerald-500 active:scale-[0.97] text-slate-950 font-display text-xl font-extrabold cursor-pointer"
-            >
-              SMASH!
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.vibrate?.(35);
-                onEmitSensor({ type: 'smash_swing', swingAccel: 18, shotType: 'lob' });
-              }}
-              className="min-h-[140px] rounded-3xl bg-sky-400 active:scale-[0.97] text-slate-950 font-display text-xl font-extrabold cursor-pointer"
-            >
-              LOB / FOREHAND
-            </button>
-          </div>
+        return (
+          <div className="flex-1 flex flex-col justify-between py-4 gap-3.5">
+            <div className="text-center space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-bold text-white">
+                  Smash Court · {sportTitle}
+                </h2>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!smashTiltEnabled) {
+                      try {
+                        const dor = DeviceOrientationEvent as unknown as {
+                          requestPermission?: () => Promise<'granted' | 'denied'>;
+                        };
+                        if (typeof dor?.requestPermission === 'function') {
+                          const res = await dor.requestPermission();
+                          if (res !== 'granted') return;
+                        }
+                      } catch {
+                        // Ignore unsupported platforms
+                      }
+                    }
+                    setSmashTiltEnabled((prev) => {
+                      const next = !prev;
+                      if (!next) {
+                        smashGyroRef.current = 0;
+                        setSmashTiltPreview(0);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`min-h-[34px] px-3 rounded-xl text-xs font-bold border flex items-center gap-1.5 cursor-pointer ${
+                    smashTiltEnabled
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : 'bg-slate-800 text-slate-400 border-slate-700'
+                  }`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>{smashTiltEnabled ? 'Miring HP: Aktif' : 'Miring HP: Mati'}</span>
+                </button>
+              </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onPointerDown={() => onEmitSensor({ type: 'smash_move', moveDir: -1 })}
-              onPointerUp={() => onEmitSensor({ type: 'smash_move', moveDir: 0 })}
-              onPointerLeave={() => onEmitSensor({ type: 'smash_move', moveDir: 0 })}
-              className="min-h-[76px] rounded-2xl bg-slate-800 active:bg-slate-700 border border-slate-700 flex items-center justify-center gap-2 font-bold text-lg cursor-pointer"
-            >
-              <ArrowLeft className="w-6 h-6" />
-              <span>Kiri</span>
-            </button>
-            <button
-              type="button"
-              onPointerDown={() => onEmitSensor({ type: 'smash_move', moveDir: 1 })}
-              onPointerUp={() => onEmitSensor({ type: 'smash_move', moveDir: 0 })}
-              onPointerLeave={() => onEmitSensor({ type: 'smash_move', moveDir: 0 })}
-              className="min-h-[76px] rounded-2xl bg-slate-800 active:bg-slate-700 border border-slate-700 flex items-center justify-center gap-2 font-bold text-lg cursor-pointer"
-            >
-              <span>Kanan</span>
-              <ArrowRight className="w-6 h-6" />
-            </button>
+              <p className="text-xs text-slate-400">
+                {room.smashSport === 'pong'
+                  ? 'Miringkan HP kiri/kanan untuk menggeser paddle! Ayun/ketuk untuk Power Smash.'
+                  : 'Miringkan HP kiri/kanan untuk bergerak & ayunkan saat bola mendekat.'}
+              </p>
+
+              {/* Live Tilt Indicator Bar */}
+              <div className="h-2.5 w-full bg-slate-800 rounded-full relative overflow-hidden">
+                <div
+                  className="w-6 h-full bg-emerald-400 rounded-full absolute top-0 -translate-x-1/2 transition-all duration-75"
+                  style={{
+                    left: `${50 + activeTiltVal * 44}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.vibrate?.(50);
+                  onEmitSensor({ type: 'smash_swing', swingAccel: 26, shotType: 'smash' });
+                }}
+                className="min-h-[132px] rounded-3xl bg-emerald-500 active:scale-[0.97] text-slate-950 font-display text-xl font-extrabold cursor-pointer"
+              >
+                {room.smashSport === 'pong' ? 'POWER SMASH!' : 'SMASH!'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.vibrate?.(35);
+                  onEmitSensor({ type: 'smash_swing', swingAccel: 18, shotType: 'lob' });
+                }}
+                className="min-h-[132px] rounded-3xl bg-sky-400 active:scale-[0.97] text-slate-950 font-display text-xl font-extrabold cursor-pointer"
+              >
+                {room.smashSport === 'pong' ? 'SPIN SHOT' : 'LOB / FOREHAND'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onPointerDown={() => setSmashTouchDir(-1)}
+                onPointerUp={() => setSmashTouchDir(0)}
+                onPointerLeave={() => setSmashTouchDir(0)}
+                className="min-h-[72px] rounded-2xl bg-slate-800 active:bg-slate-700 border border-slate-700 flex items-center justify-center gap-2 font-bold text-lg cursor-pointer"
+              >
+                <ArrowLeft className="w-6 h-6" />
+                <span>Kiri</span>
+              </button>
+              <button
+                type="button"
+                onPointerDown={() => setSmashTouchDir(1)}
+                onPointerUp={() => setSmashTouchDir(0)}
+                onPointerLeave={() => setSmashTouchDir(0)}
+                className="min-h-[72px] rounded-2xl bg-slate-800 active:bg-slate-700 border border-slate-700 flex items-center justify-center gap-2 font-bold text-lg cursor-pointer"
+              >
+                <span>Kanan</span>
+                <ArrowRight className="w-6 h-6" />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* 3. POCKET GP RACING CONTROLLER */}
       {room.selectedGame === 'racing' && (

@@ -166,7 +166,12 @@ async function startServer() {
 
     socket.on(
       'leader:select_game',
-      (payload: { gameId: GameId; smashSport?: SmashSport; pentathlonMode?: boolean }) => {
+      (payload: {
+        gameId: GameId;
+        smashSport?: SmashSport;
+        mapId?: string;
+        pentathlonMode?: boolean;
+      }) => {
         const roomCode = socket.data.roomCode as string | undefined;
         if (!roomCode) return;
         const room = roomManager.getRoom(roomCode);
@@ -178,6 +183,7 @@ async function startServer() {
         }
         roomManager.selectGame(roomCode, payload.gameId, {
           smashSport: payload.smashSport,
+          mapId: payload.mapId,
           pentathlonMode: payload.pentathlonMode,
         });
         broadcastRoomState(roomCode);

@@ -2,7 +2,9 @@ import {
   computePodiumAwards,
   computeQuizScore,
   generateRoomCode,
+  getDefaultSelectedMaps,
   normalizeRoomCode,
+  resolveMapId,
   sanitizeNickname,
 } from '../shared/gameLogic.ts';
 import { pickQuizQuestions } from '../shared/quizBank.ts';
@@ -58,6 +60,7 @@ export class RoomManager {
         roomCode: code,
         phase: 'LOBBY',
         selectedGame: 'bowling',
+        selectedMaps: getDefaultSelectedMaps(),
         smashSport: 'tennis',
         pentathlonMode: false,
         pentathlonQueue: [...ALL_GAMES],
@@ -204,13 +207,19 @@ export class RoomManager {
   selectGame(
     roomCode: string,
     gameId: GameId,
-    options?: { smashSport?: SmashSport; pentathlonMode?: boolean },
+    options?: { smashSport?: SmashSport; mapId?: string; pentathlonMode?: boolean },
   ): InternalRoom | undefined {
     const room = this.getRoom(roomCode);
     if (!room) return undefined;
     room.state.selectedGame = gameId;
     if (options?.smashSport) {
       room.state.smashSport = options.smashSport;
+    }
+    if (options?.mapId) {
+      if (!room.state.selectedMaps) {
+        room.state.selectedMaps = getDefaultSelectedMaps();
+      }
+      room.state.selectedMaps[gameId] = resolveMapId(gameId, options.mapId);
     }
     if (typeof options?.pentathlonMode === 'boolean') {
       room.state.pentathlonMode = options.pentathlonMode;

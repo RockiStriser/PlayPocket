@@ -1,10 +1,32 @@
-import type {
-  AwardBadge,
-  GameId,
-  Player,
+import {
+  GAME_MAPS,
+  type AwardBadge,
+  type GameId,
+  type Player,
 } from './types.ts';
 
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes I and O to avoid visual confusion on TV
+
+export function getDefaultSelectedMaps(): Record<GameId, string> {
+  return {
+    bowling: GAME_MAPS.bowling[0].id,
+    smash: GAME_MAPS.smash[0].id,
+    racing: GAME_MAPS.racing[0].id,
+    fishing: GAME_MAPS.fishing[0].id,
+    quiz: GAME_MAPS.quiz[0].id,
+    golf: GAME_MAPS.golf[0].id,
+    soccer: GAME_MAPS.soccer[0].id,
+    basketball: GAME_MAPS.basketball[0].id,
+  };
+}
+
+export function resolveMapId(gameId: GameId, mapId?: string): string {
+  const options = GAME_MAPS[gameId];
+  if (mapId && options.some((m) => m.id === mapId)) {
+    return mapId;
+  }
+  return options[0].id;
+}
 
 export function generateRoomCode(rng: () => number = Math.random): string {
   let code = '';
@@ -35,6 +57,23 @@ export function computeSteeringFromTilt(tiltDeg: number, deadzoneDeg = 5, maxAng
   const clamped = Math.min(absAngle, maxAngleDeg);
   const normalized = (clamped - deadzoneDeg) / (maxAngleDeg - deadzoneDeg);
   return Math.sign(tiltDeg) * Math.min(1, Math.max(0, normalized));
+}
+
+/**
+ * Maps smartphone roll tilt (portrait gamma or landscape beta) to lateral court movement [-1..+1]
+ * for Smash Court (Tennis, Badminton, Pong), with a comfortable 6-deg deadzone.
+ */
+export function computeSmashMoveFromTilt(
+  gammaDeg: number,
+  betaDeg = 0,
+  deadzoneDeg = 6,
+  maxAngleDeg = 32,
+): number {
+  const gamma = Number.isFinite(gammaDeg) ? gammaDeg : 0;
+  const beta = Number.isFinite(betaDeg) ? betaDeg : 0;
+  // Portrait phones use gamma (-90..90); if phone is tilted strongly on beta with near-zero gamma, fallback cleanly
+  const tilt = Math.abs(gamma) >= 2 ? gamma : Math.abs(beta) <= 50 ? beta : 0;
+  return Number(computeSteeringFromTilt(tilt, deadzoneDeg, maxAngleDeg).toFixed(3));
 }
 
 /**

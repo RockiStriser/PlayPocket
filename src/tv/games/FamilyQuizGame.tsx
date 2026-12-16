@@ -12,6 +12,7 @@ import {
 
 interface FamilyQuizGameProps {
   room: RoomState;
+  mapId?: string;
   onSoloAnswer?: (optionIndex: 0 | 1 | 2 | 3) => void;
 }
 
@@ -22,7 +23,7 @@ const OPTION_STYLES = [
   { label: 'D', shape: '■', bg: 'bg-emerald-600/95', border: 'border-emerald-400' },
 ];
 
-export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
+export function FamilyQuizGame({ room, mapId = 'studio', onSoloAnswer }: FamilyQuizGameProps) {
   const qs = room.quizState;
   const [secondsLeft, setSecondsLeft] = useState(15);
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -61,9 +62,61 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
     const mount = mountRef.current;
     if (!mount) return;
 
+    const theme =
+      mapId === 'cyber'
+        ? {
+            bgColor: 0x05131f,
+            hemiSky: 0x67e8f9,
+            hemiGround: 0x0f172a,
+            rimColor: 0x22d3ee,
+            floorColor: '#061523',
+            stageColor: '#0f172a',
+            ringColor: '#22d3ee',
+            ringEmissive: '#06b6d4',
+            crystalColor: '#22d3ee',
+            haloColor: '#c084fc',
+            haloEmissive: '#9333ea',
+            beamColor: '#22d3ee',
+            deskColor: '#0f172a',
+            pillarColor: '#06b6d4',
+          }
+        : mapId === 'royal'
+        ? {
+            bgColor: 0x1c0818,
+            hemiSky: 0xfda4af,
+            hemiGround: 0x2e1065,
+            rimColor: 0xfb7185,
+            floorColor: '#1b0917',
+            stageColor: '#2e1065',
+            ringColor: '#fbbf24',
+            ringEmissive: '#d97706',
+            crystalColor: '#fb7185',
+            haloColor: '#fde047',
+            haloEmissive: '#ca8a04',
+            beamColor: '#fda4af',
+            deskColor: '#3b0764',
+            pillarColor: '#f59e0b',
+          }
+        : {
+            bgColor: 0x090f24,
+            hemiSky: 0x93c5fd,
+            hemiGround: 0x1e1b4b,
+            rimColor: 0x38bdf8,
+            floorColor: '#0b1020',
+            stageColor: '#1e293b',
+            ringColor: '#f59e0b',
+            ringEmissive: '#d97706',
+            crystalColor: '#f59e0b',
+            haloColor: '#38bdf8',
+            haloEmissive: '#0284c7',
+            beamColor: '#60a5fa',
+            deskColor: '#1e293b',
+            pillarColor: '#38bdf8',
+          };
+
     const studio = createStudioScene(mount, {
       fov: 46,
-      bgColor: 0x090f24,
+      bgColor: theme.bgColor,
       fogNear: 18,
       fogFar: 55,
       exposure: 1.15,
@@ -71,7 +124,7 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
     });
     const { scene, camera } = studio;
 
-    const hemi = new THREE.HemisphereLight(0x93c5fd, 0x1e1b4b, 0.85);
+    const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, 0.85);
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xfef3c7, 1.7);
@@ -81,14 +134,14 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(0x38bdf8, 4, 24);
+    const rimLight = new THREE.PointLight(theme.rimColor, 4, 24);
     rimLight.position.set(0, 6, -7);
     scene.add(rimLight);
 
     // Circular Studio Floor & Glowing Stage Plinth
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(80, 80),
-      new THREE.MeshStandardMaterial({ color: '#0b1020', roughness: 0.78, metalness: 0.18 }),
+      new THREE.MeshStandardMaterial({ color: theme.floorColor, roughness: 0.78, metalness: 0.18 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -96,7 +149,7 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
 
     const stageBase = new THREE.Mesh(
       new THREE.CylinderGeometry(8.5, 9.2, 0.45, 36),
-      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: theme.stageColor, roughness: 0.35, metalness: 0.4 }),
     );
     stageBase.position.set(0, 0.22, -2);
     stageBase.receiveShadow = true;
@@ -105,8 +158,8 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
     const stageRing = new THREE.Mesh(
       new THREE.TorusGeometry(8.55, 0.09, 10, 48),
       new THREE.MeshStandardMaterial({
-        color: '#f59e0b',
-        emissive: '#d97706',
+        color: theme.ringColor,
+        emissive: theme.ringEmissive,
         emissiveIntensity: 1.4,
         roughness: 0.2,
       }),
@@ -115,13 +168,32 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
     stageRing.position.set(0, 0.46, -2);
     scene.add(stageRing);
 
+    // Decorative Backdrop Columns for Cyber / Royal Arenas
+    for (const px of [-8.8, -5.2, 5.2, 8.8]) {
+      const col = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.34, 8.5, 10),
+        new THREE.MeshStandardMaterial({ color: theme.stageColor, roughness: 0.4, metalness: 0.5 }),
+      );
+      col.position.set(px, 4.25, -8.5);
+      const colStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 7.6, 0.14),
+        new THREE.MeshStandardMaterial({
+          color: theme.pillarColor,
+          emissive: theme.pillarColor,
+          emissiveIntensity: mapId === 'studio' ? 0.4 : 1.3,
+        }),
+      );
+      colStrip.position.set(px, 4.2, -8.15);
+      scene.add(col, colStrip);
+    }
+
     // Central Floating Quiz Crystal Trophy
     const crystalGroup = new THREE.Group();
     crystalGroup.position.set(0, 4.4, -3.5);
     const crystal = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.95, 0),
       new THREE.MeshPhysicalMaterial({
-        color: '#f59e0b',
+        color: theme.crystalColor,
         roughness: 0.12,
         metalness: 0.4,
         clearcoat: 1.0,
@@ -130,8 +202,8 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
     const halo = new THREE.Mesh(
       new THREE.TorusGeometry(1.45, 0.05, 8, 32),
       new THREE.MeshStandardMaterial({
-        color: '#38bdf8',
-        emissive: '#0284c7',
+        color: theme.haloColor,
+        emissive: theme.haloEmissive,
         emissiveIntensity: 1.2,
       }),
     );
@@ -141,7 +213,7 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
 
     // Sweeping Overhead Stage Spotlights
     const beamMat = new THREE.MeshBasicMaterial({
-      color: '#60a5fa',
+      color: theme.beamColor,
       transparent: true,
       opacity: 0.08,
       depthWrite: false,
@@ -166,7 +238,7 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
 
       const desk = new THREE.Mesh(
         new THREE.CylinderGeometry(0.62, 0.72, 1.1, 14),
-        new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.45 }),
+        new THREE.MeshStandardMaterial({ color: theme.deskColor, roughness: 0.35, metalness: 0.45 }),
       );
       desk.position.y = 0.55;
       desk.castShadow = true;
@@ -238,7 +310,7 @@ export function FamilyQuizGame({ room, onSoloAnswer }: FamilyQuizGameProps) {
     return () => {
       studio.dispose();
     };
-  }, []);
+  }, [mapId]);
 
   if (!qs) {
     return (

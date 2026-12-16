@@ -12,6 +12,7 @@ import {
 
 interface BowlingGameProps {
   players: Player[];
+  mapId?: string;
   latestSensorEvent: SensorEventPayload | null;
   onSyncTurn: (activePlayerId: string | null, scores: Record<string, number>) => void;
   onFinishGame: (finalScores: Record<string, { score: number; stats?: Record<string, number> }>) => void;
@@ -114,6 +115,7 @@ function createBowlingPinGroup(shadowTex: THREE.CanvasTexture): THREE.Group {
 
 export function BowlingGame({
   players,
+  mapId = 'classic',
   latestSensorEvent,
   onSyncTurn,
   onFinishGame,
@@ -237,9 +239,12 @@ export function BowlingGame({
     const mount = mountRef.current;
     if (!mount) return;
 
+    const isCyber = mapId === 'cyber';
+    const isBamboo = mapId === 'bamboo';
+
     const studio = createStudioScene(mount, {
       fov: 48,
-      bgColor: 0x090d1b,
+      bgColor: isCyber ? 0x070312 : isBamboo ? 0x0f1a14 : 0x090d1b,
       fogNear: 20,
       fogFar: 46,
       exposure: 1.15,
@@ -248,10 +253,14 @@ export function BowlingGame({
     const { scene, camera, maxAnisotropy } = studio;
 
     // 3-Point Studio Alley Lighting
-    const hemi = new THREE.HemisphereLight(0x93c5fd, 0x3b2314, 0.75);
+    const hemi = new THREE.HemisphereLight(
+      isCyber ? 0xa5f3fc : isBamboo ? 0xa7f3d0 : 0x93c5fd,
+      isCyber ? 0x3b0764 : 0x3b2314,
+      0.8,
+    );
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.9);
+    const keyLight = new THREE.DirectionalLight(isCyber ? 0xe0f2fe : 0xfff1d6, 1.9);
     keyLight.position.set(5, 11, 6);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -264,15 +273,31 @@ export function BowlingGame({
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const deckLight = new THREE.PointLight(0xfef08a, 3.5, 16, 1.5);
+    const deckLight = new THREE.PointLight(
+      isCyber ? 0xc084fc : isBamboo ? 0x34d399 : 0xfef08a,
+      3.8,
+      18,
+      1.5,
+    );
     deckLight.position.set(0, 3.6, -13.2);
     scene.add(deckLight);
 
     const shadowTex = createRadialShadowTexture();
-    const woodTex = createWoodPlankTexture(maxAnisotropy, '#e09142', '#9c521b', 10, 1, 6);
+    const woodTex = createWoodPlankTexture(
+      maxAnisotropy,
+      isCyber ? '#1e1b4b' : isBamboo ? '#d6b36a' : '#e09142',
+      isCyber ? '#312e81' : isBamboo ? '#8a6c2f' : '#9c521b',
+      10,
+      1,
+      6,
+    );
 
     // Arena Floor & Surrounding Lanes Backdrop (no empty void)
-    const floorMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.85, metalness: 0.1 });
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: isCyber ? '#09051a' : isBamboo ? '#14261c' : '#111827',
+      roughness: 0.85,
+      metalness: 0.1,
+    });
     const arenaFloor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), floorMat);
     arenaFloor.rotation.x = -Math.PI / 2;
     arenaFloor.position.set(0, -0.04, -5);
@@ -282,7 +307,7 @@ export function BowlingGame({
     // Adjacent subtle decorative lanes for rich 3D bowling alley depth
     const sideLaneMat = new THREE.MeshStandardMaterial({
       map: woodTex,
-      color: 0x64748b,
+      color: isCyber ? 0x4c1d95 : isBamboo ? 0x6b7280 : 0x64748b,
       roughness: 0.35,
       metalness: 0.08,
     });
@@ -293,12 +318,12 @@ export function BowlingGame({
       scene.add(sideLane);
     }
 
-    // Main Maple Bowling Lane
+    // Main Bowling Lane
     const laneMat = new THREE.MeshStandardMaterial({
       map: woodTex,
       color: 0xffffff,
-      roughness: 0.22,
-      metalness: 0.06,
+      roughness: isCyber ? 0.14 : 0.22,
+      metalness: isCyber ? 0.2 : 0.06,
     });
     const lane = new THREE.Mesh(new THREE.BoxGeometry(LANE_WIDTH, 0.18, LANE_LEN), laneMat);
     lane.position.set(0, -0.09, -4.5);
@@ -308,7 +333,14 @@ export function BowlingGame({
     // Foul line decal
     const foulLine = new THREE.Mesh(
       new THREE.PlaneGeometry(LANE_WIDTH, 0.09),
-      new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -1 }),
+      new THREE.MeshStandardMaterial({
+        color: isCyber ? '#22d3ee' : isBamboo ? '#f59e0b' : '#ef4444',
+        emissive: isCyber ? '#0891b2' : '#000000',
+        emissiveIntensity: isCyber ? 1.2 : 0,
+        roughness: 0.4,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      }),
     );
     foulLine.rotation.x = -Math.PI / 2;
     foulLine.position.set(0, 0.005, 4.9);
@@ -316,12 +348,10 @@ export function BowlingGame({
 
     // Recessed Gutters + Neon Rail Bumpers (Composite Parts)
     const gutterMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6, metalness: 0.3 });
-    const railMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.35, metalness: 0.45 });
-    const neonMat = new THREE.MeshStandardMaterial({
-      color: '#38bdf8',
-      emissive: '#0284c7',
-      emissiveIntensity: 1.4,
-      roughness: 0.2,
+    const railMat = new THREE.MeshStandardMaterial({
+      color: isBamboo ? '#3f2e21' : '#334155',
+      roughness: 0.35,
+      metalness: 0.45,
     });
     for (const side of [-1, 1]) {
       const gx = side * (LANE_HALF + 0.34);
@@ -335,26 +365,68 @@ export function BowlingGame({
       rail.castShadow = true;
       scene.add(rail);
 
-      const neon = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, LANE_LEN - 0.5), neonMat);
+      const neonHex = isCyber
+        ? side < 0
+          ? '#ec4899'
+          : '#22d3ee'
+        : isBamboo
+        ? '#10b981'
+        : '#38bdf8';
+      const neon = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05, 0.06, LANE_LEN - 0.5),
+        new THREE.MeshStandardMaterial({
+          color: neonHex,
+          emissive: neonHex,
+          emissiveIntensity: 1.5,
+          roughness: 0.2,
+        }),
+      );
       neon.position.set(side * (LANE_HALF + 0.6), 0.22, -4.5);
       scene.add(neon);
+
+      if (isBamboo) {
+        // Zen Bamboo Shoji Lantern Posts along outer lane edges
+        for (const lz of [2, -4, -10]) {
+          const post = new THREE.Mesh(
+            new THREE.BoxGeometry(0.32, 1.4, 0.32),
+            new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.75 }),
+          );
+          post.position.set(side * 2.8, 0.7, lz);
+          const glow = new THREE.Mesh(
+            new THREE.BoxGeometry(0.24, 0.45, 0.24),
+            new THREE.MeshStandardMaterial({
+              color: '#fde68a',
+              emissive: '#f59e0b',
+              emissiveIntensity: 1.2,
+            }),
+          );
+          glow.position.set(side * 2.8, 1.55, lz);
+          scene.add(post, glow);
+        }
+      }
     }
 
     // Pinsetter Hood, Neon Marquee & Overhead Alley Beams
     const hoodGroup = new THREE.Group();
-    const hoodMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.38, metalness: 0.5 });
+    const hoodMat = new THREE.MeshStandardMaterial({
+      color: isCyber ? '#1e1b4b' : isBamboo ? '#292524' : '#1e293b',
+      roughness: 0.38,
+      metalness: 0.5,
+    });
     const hoodFront = new THREE.Mesh(new THREE.BoxGeometry(LANE_WIDTH + 1.4, 1.4, 1.6), hoodMat);
     hoodFront.position.set(0, 1.75, -14.8);
     const hoodBack = new THREE.Mesh(new THREE.BoxGeometry(LANE_WIDTH + 1.4, 2.5, 0.6), hoodMat);
     hoodBack.position.set(0, 1.2, -15.9);
+    const trimColor = isCyber ? '#ec4899' : isBamboo ? '#fbbf24' : '#f59e0b';
     const trimBar = new THREE.Mesh(
       new THREE.BoxGeometry(LANE_WIDTH + 1.2, 0.14, 0.15),
-      new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#d97706', emissiveIntensity: 1.3, roughness: 0.2 }),
+      new THREE.MeshStandardMaterial({ color: trimColor, emissive: trimColor, emissiveIntensity: 1.3, roughness: 0.2 }),
     );
     trimBar.position.set(0, 1.2, -13.98);
+    const marqueeColor = isCyber ? '#22d3ee' : isBamboo ? '#10b981' : '#38bdf8';
     const marqueeBar = new THREE.Mesh(
       new THREE.BoxGeometry(LANE_WIDTH + 0.8, 0.24, 0.15),
-      new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 1.4, roughness: 0.2 }),
+      new THREE.MeshStandardMaterial({ color: marqueeColor, emissive: marqueeColor, emissiveIntensity: 1.4, roughness: 0.2 }),
     );
     marqueeBar.position.set(0, 2.15, -13.98);
     hoodGroup.add(hoodFront, hoodBack, trimBar, marqueeBar);
@@ -362,7 +434,9 @@ export function BowlingGame({
 
     // Overhead Alley Ceiling Beams & Warm Light Strips + Side Ball Return
     const trussMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.4 });
-    const stripMat = new THREE.MeshBasicMaterial({ color: '#fde68a' });
+    const stripMat = new THREE.MeshBasicMaterial({
+      color: isCyber ? '#67e8f9' : isBamboo ? '#a7f3d0' : '#fde68a',
+    });
     for (const bz of [0.5, -5.0, -10.5]) {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.25, 0.4), trussMat);
       beam.position.set(0, 4.35, bz);
@@ -658,7 +732,7 @@ export function BowlingGame({
     return () => {
       studio.dispose();
     };
-  }, []);
+  }, [mapId]);
 
   return (
     <div className="relative w-full h-full">

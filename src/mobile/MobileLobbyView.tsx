@@ -1,12 +1,22 @@
-import { CheckCircle2, Crown, Play, Trophy } from 'lucide-react';
+import { CheckCircle2, Crown, MapPin, Play, Trophy } from 'lucide-react';
 import { AvatarIcon } from '../components/AvatarIcon';
-import { GAMES_CATALOG, type GameId, type Player, type RoomState, type SmashSport } from '../shared/types';
+import {
+  GAMES_CATALOG,
+  GAME_MAPS,
+  type GameId,
+  type Player,
+  type RoomState,
+  type SmashSport,
+} from '../shared/types';
 
 interface MobileLobbyViewProps {
   room: RoomState;
   me: Player;
   onToggleReady: () => void;
-  onSelectGame: (gameId: GameId, opts?: { smashSport?: SmashSport; pentathlonMode?: boolean }) => void;
+  onSelectGame: (
+    gameId: GameId,
+    opts?: { smashSport?: SmashSport; mapId?: string; pentathlonMode?: boolean },
+  ) => void;
   onStartGame: () => void;
 }
 
@@ -110,32 +120,72 @@ export function MobileLobbyView({
               })}
             </div>
 
+            {/* Map Selector for Selected Game */}
+            <div className="bg-[#12192E] border border-slate-800 rounded-2xl p-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+                <MapPin className="w-3.5 h-3.5 text-amber-400" />
+                <span>Pilih Peta / Arena:</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {(GAME_MAPS[room.selectedGame] ?? []).map((m) => {
+                  const activeMap =
+                    (room.selectedMaps?.[room.selectedGame] ?? GAME_MAPS[room.selectedGame][0]?.id) ===
+                    m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      data-map-id={m.id}
+                      onClick={() => onSelectGame(room.selectedGame, { mapId: m.id })}
+                      className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                        activeMap
+                          ? 'bg-slate-800 border-amber-400 text-white'
+                          : 'bg-slate-900/70 border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0 font-bold">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: m.accentHex }}
+                        />
+                        <span className="truncate">{m.name}</span>
+                      </span>
+                      {activeMap && (
+                        <span className="text-[11px] font-bold text-amber-400 shrink-0">
+                          Aktif
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {room.selectedGame === 'smash' && (
               <div className="flex items-center justify-between bg-[#12192E] border border-slate-800 rounded-2xl p-3">
-                <span className="text-xs font-semibold text-slate-300">Cabang Olahraga:</span>
+                <span className="text-xs font-semibold text-slate-300">Mode:</span>
                 <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSelectGame('smash', { smashSport: 'tennis' })}
-                    className={`min-h-[36px] px-3 rounded-lg text-xs font-bold cursor-pointer ${
-                      room.smashSport === 'tennis'
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'bg-slate-800 text-slate-300'
-                    }`}
-                  >
-                    Tennis
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectGame('smash', { smashSport: 'badminton' })}
-                    className={`min-h-[36px] px-3 rounded-lg text-xs font-bold cursor-pointer ${
-                      room.smashSport === 'badminton'
-                        ? 'bg-emerald-500 text-slate-950'
-                        : 'bg-slate-800 text-slate-300'
-                    }`}
-                  >
-                    Badminton
-                  </button>
+                  {(
+                    [
+                      { id: 'tennis', label: 'Tennis' },
+                      { id: 'badminton', label: 'Badminton' },
+                      { id: 'pong', label: 'Pong' },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      data-smash-sport={mode.id}
+                      onClick={() => onSelectGame('smash', { smashSport: mode.id })}
+                      className={`min-h-[36px] px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                        room.smashSport === mode.id
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-slate-800 text-slate-300'
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
                 </div>
               </div>
             )}

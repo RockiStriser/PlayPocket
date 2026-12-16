@@ -1,15 +1,24 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Crown, ExternalLink, Trophy, Volume2, VolumeX, Wifi } from 'lucide-react';
+import { MapPin, Crown, ExternalLink, Trophy, Volume2, VolumeX, Wifi } from 'lucide-react';
 import { AvatarIcon } from '../components/AvatarIcon';
 import { GameArtwork } from '../components/GameArtwork';
-import { GAMES_CATALOG, type GameId, type RoomState, type SmashSport } from '../shared/types';
+import {
+  GAMES_CATALOG,
+  GAME_MAPS,
+  type GameId,
+  type RoomState,
+  type SmashSport,
+} from '../shared/types';
 
 interface TvLobbyProps {
   room: RoomState;
   muted: boolean;
   onToggleMute: () => void;
-  onSelectGame: (gameId: GameId, opts?: { smashSport?: SmashSport; pentathlonMode?: boolean }) => void;
+  onSelectGame: (
+    gameId: GameId,
+    opts?: { smashSport?: SmashSport; mapId?: string; pentathlonMode?: boolean },
+  ) => void;
   onStartGame: () => void;
 }
 
@@ -47,6 +56,9 @@ export function TvLobby({
 
   const selectedCatalog =
     GAMES_CATALOG.find((g) => g.id === room.selectedGame) ?? GAMES_CATALOG[0];
+  const currentMaps = GAME_MAPS[room.selectedGame] ?? [];
+  const activeMapId = room.selectedMaps?.[room.selectedGame] ?? currentMaps[0]?.id;
+  const activeMap = currentMaps.find((m) => m.id === activeMapId) ?? currentMaps[0];
 
   return (
     <div className="min-h-screen w-full bg-[#0B1020] text-[#F8FAFC] flex flex-col justify-between p-6 lg:p-8 select-none overflow-x-hidden">
@@ -252,50 +264,95 @@ export function TvLobby({
             })}
           </div>
 
+          {/* Map / Arena Selector for the Selected Game */}
+          <div className="bg-slate-900/75 border border-slate-800 rounded-xl px-4 py-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                <MapPin className="w-3.5 h-3.5 text-amber-400" />
+                <span>Peta & Arena · {selectedCatalog.title}</span>
+              </div>
+              {activeMap && (
+                <span className="text-xs text-slate-400 truncate max-w-[420px]">
+                  {activeMap.tagline}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {currentMaps.map((m) => {
+                const isMapActive = activeMapId === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    data-map-id={m.id}
+                    aria-pressed={isMapActive}
+                    onClick={() => onSelectGame(room.selectedGame, { mapId: m.id })}
+                    className={`px-3 py-2 rounded-lg border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                      isMapActive
+                        ? 'bg-slate-800 border-amber-400 text-white shadow'
+                        : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-600'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: m.accentHex }}
+                    />
+                    <span className="text-xs font-bold truncate">{m.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Smash Sport Sub-selector when Smash Court is selected */}
           {room.selectedGame === 'smash' && (
-            <div className="flex items-center justify-between gap-4 bg-slate-900/70 border border-slate-800 rounded-xl px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900/70 border border-slate-800 rounded-xl px-4 py-3">
               <span className="text-sm font-medium text-slate-200">
                 Mode Lapangan Smash Court:
               </span>
               <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => onSelectGame('smash', { smashSport: 'tennis' })}
-                  className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                    room.smashSport === 'tennis'
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Tennis
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectGame('smash', { smashSport: 'badminton' })}
-                  className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                    room.smashSport === 'badminton'
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Badminton
-                </button>
+                {(
+                  [
+                    { id: 'tennis', label: 'Tennis' },
+                    { id: 'badminton', label: 'Badminton' },
+                    { id: 'pong', label: 'Pong' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-smash-sport={mode.id}
+                    onClick={() => onSelectGame('smash', { smashSport: mode.id })}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      room.smashSport === mode.id
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
               </div>
             </div>
           )}
 
           {/* Primary Launch Bar */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-800">
-            <div className="text-sm text-slate-300">
+            <div className="text-sm text-slate-300 min-w-0 flex-1">
               <span className="font-semibold text-white">
                 {room.pentathlonMode ? 'Mode Turnamen 5 Game' : selectedCatalog.title}
               </span>
+              {activeMap && !room.pentathlonMode && (
+                <>
+                  <span className="mx-2 text-slate-600">·</span>
+                  <span className="text-amber-300 font-medium">{activeMap.name}</span>
+                </>
+              )}
               <span className="mx-2 text-slate-600">·</span>
               <span>
                 {room.players.length > 0
                   ? `${room.players.length} pemain siap di lobi`
-                  : 'Mode Latihan Solo tersedia tanpa HP'}
+                  : 'Siap Solo tanpa HP'}
               </span>
             </div>
 

@@ -13,6 +13,7 @@ import {
 
 interface BasketballGameProps {
   players: Player[];
+  mapId?: string;
   latestSensorEvent: SensorEventPayload | null;
   onFinishGame: (finalScores: Record<string, { score: number; stats?: Record<string, number> }>) => void;
   onTriggerHaptic: (playerId: string, pattern: number | number[]) => void;
@@ -45,6 +46,7 @@ const MATCH_SECONDS = 45;
 
 export function BasketballGame({
   players,
+  mapId = 'pro',
   latestSensorEvent,
   onFinishGame,
   onTriggerHaptic,
@@ -156,17 +158,57 @@ export function BasketballGame({
     const mount = mountRef.current;
     if (!mount) return;
 
+    const theme =
+      mapId === 'street'
+        ? {
+            bgColor: 0x7c2d12,
+            hemiSky: 0xfdba74,
+            hemiGround: 0x1e293b,
+            floorColor: '#334155',
+            courtA: '#475569',
+            courtB: '#64748b',
+            arcColor: '#fbbf24',
+            rimColor: '#cbd5e1',
+            targetColor: '#f97316',
+            boardGlowColor: '#fb923c',
+          }
+        : mapId === 'neon'
+        ? {
+            bgColor: 0x050816,
+            hemiSky: 0x67e8f9,
+            hemiGround: 0x0f172a,
+            floorColor: '#050816',
+            courtA: '#0f172a',
+            courtB: '#1e1b4b',
+            arcColor: '#22d3ee',
+            rimColor: '#ec4899',
+            targetColor: '#22d3ee',
+            boardGlowColor: '#22d3ee',
+          }
+        : {
+            bgColor: 0x161210,
+            hemiSky: 0xfef3c7,
+            hemiGround: 0x292524,
+            floorColor: '#1c1917',
+            courtA: '#b45309',
+            courtB: '#78350f',
+            arcColor: '#fef3c7',
+            rimColor: '#f97316',
+            targetColor: '#f43f5e',
+            boardGlowColor: '#f59e0b',
+          };
+
     const studio = createStudioScene(mount, {
       fov: 48,
-      bgColor: 0x161210,
+      bgColor: theme.bgColor,
       fogNear: 26,
-      fogFar: 75,
+      fogFar: 85,
       exposure: 1.16,
       testId: 'basketball-canvas',
     });
     const { scene, camera, maxAnisotropy } = studio;
 
-    const hemi = new THREE.HemisphereLight(0xfef3c7, 0x292524, 0.85);
+    const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, 0.85);
     scene.add(hemi);
 
     const arenaSun = new THREE.DirectionalLight(0xfff1d6, 1.9);
@@ -181,59 +223,91 @@ export function BasketballGame({
     scene.add(arenaSun);
 
     const shadowTex = createRadialShadowTexture();
-    const woodTex = createWoodPlankTexture(maxAnisotropy, '#b45309', '#78350f', 8, 2, 4);
+    const woodTex = createWoodPlankTexture(maxAnisotropy, theme.courtA, theme.courtB, 8, 2, 4);
     const ballTex = createBasketballTexture(maxAnisotropy);
 
-    // Indoor Basketball Arena Floor, Perimeter Bleachers & Overhead Scoreboard
+    // Arena / Streetball Floor
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(90, 80),
-      new THREE.MeshStandardMaterial({ color: '#1c1917', roughness: 0.78 }),
+      new THREE.MeshStandardMaterial({ color: theme.floorColor, roughness: 0.78 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const wallMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 });
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(48, 12, 1.2), wallMat);
-    backWall.position.set(0, 6, -13.5);
-    scene.add(backWall);
+    if (mapId === 'street') {
+      // Sunset Streetball Fence & City Skyline
+      const fenceMat = new THREE.MeshBasicMaterial({
+        color: '#cbd5e1',
+        wireframe: true,
+        transparent: true,
+        opacity: 0.35,
+      });
+      const backFence = new THREE.Mesh(new THREE.PlaneGeometry(36, 4.5, 24, 4), fenceMat);
+      backFence.position.set(0, 2.25, -8.5);
+      scene.add(backFence);
 
-    const tierColors = ['#334155', '#1d4ed8', '#475569'];
-    for (let t = 0; t < 3; t++) {
-      const endTier = new THREE.Mesh(
-        new THREE.BoxGeometry(36, 1.4, 2.2),
-        new THREE.MeshStandardMaterial({ color: tierColors[t], roughness: 0.72 }),
-      );
-      endTier.position.set(0, 0.7 + t * 1.1, -9.2 - t * 1.5);
-      scene.add(endTier);
+      const bldgMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.9 });
+      for (let i = -3; i <= 3; i++) {
+        const h = 7 + (Math.abs(i) % 3) * 4;
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(5, h, 4), bldgMat);
+        tower.position.set(i * 6.5, h / 2, -16);
+        scene.add(tower);
+      }
+    } else {
+      const wallMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(48, 12, 1.2), wallMat);
+      backWall.position.set(0, 6, -13.5);
+      scene.add(backWall);
 
-      for (const side of [-1, 1]) {
-        const sideTier = new THREE.Mesh(
-          new THREE.BoxGeometry(2.2, 1.4, 20),
+      const tierColors =
+        mapId === 'neon' ? ['#0f172a', '#7c3aed', '#1e1b4b'] : ['#334155', '#1d4ed8', '#475569'];
+      for (let t = 0; t < 3; t++) {
+        const endTier = new THREE.Mesh(
+          new THREE.BoxGeometry(36, 1.4, 2.2),
           new THREE.MeshStandardMaterial({ color: tierColors[t], roughness: 0.72 }),
         );
-        sideTier.position.set(side * (11.5 + t * 1.5), 0.7 + t * 1.1, -1);
-        scene.add(sideTier);
+        endTier.position.set(0, 0.7 + t * 1.1, -9.2 - t * 1.5);
+        scene.add(endTier);
+
+        for (const side of [-1, 1]) {
+          const sideTier = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 1.4, 20),
+            new THREE.MeshStandardMaterial({ color: tierColors[t], roughness: 0.72 }),
+          );
+          sideTier.position.set(side * (11.5 + t * 1.5), 0.7 + t * 1.1, -1);
+          scene.add(sideTier);
+        }
       }
-    }
 
-    const arenaBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(9.5, 1.6, 0.5),
-      new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35 }),
-    );
-    arenaBoard.position.set(0, 6.8, -11.5);
-    const boardGlow = new THREE.Mesh(
-      new THREE.BoxGeometry(8.8, 0.9, 0.55),
-      new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#d97706', emissiveIntensity: 1.1 }),
-    );
-    boardGlow.position.set(0, 6.8, -11.45);
-    scene.add(arenaBoard, boardGlow);
+      const arenaBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(9.5, 1.6, 0.5),
+        new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35 }),
+      );
+      arenaBoard.position.set(0, 6.8, -11.5);
+      const boardGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(8.8, 0.9, 0.55),
+        new THREE.MeshStandardMaterial({
+          color: theme.boardGlowColor,
+          emissive: theme.boardGlowColor,
+          emissiveIntensity: 1.2,
+        }),
+      );
+      boardGlow.position.set(0, 6.8, -11.45);
+      scene.add(arenaBoard, boardGlow);
 
-    const rafterMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5, metalness: 0.5 });
-    for (const rz of [-4, 2]) {
-      const rafter = new THREE.Mesh(new THREE.BoxGeometry(28, 0.35, 0.45), rafterMat);
-      rafter.position.set(0, 8.6, rz);
-      scene.add(rafter);
+      const rafterMat = new THREE.MeshStandardMaterial({
+        color: mapId === 'neon' ? '#22d3ee' : '#334155',
+        emissive: mapId === 'neon' ? '#06b6d4' : '#000000',
+        emissiveIntensity: mapId === 'neon' ? 0.65 : 0,
+        roughness: 0.5,
+        metalness: 0.5,
+      });
+      for (const rz of [-4, 2]) {
+        const rafter = new THREE.Mesh(new THREE.BoxGeometry(28, 0.35, 0.45), rafterMat);
+        rafter.position.set(0, 8.6, rz);
+        scene.add(rafter);
+      }
     }
 
     const laneCount = simRef.current.lanes.length;
@@ -248,7 +322,7 @@ export function BasketballGame({
     const laneRigList = simRef.current.lanes.map((l, idx) => {
       const cx = startX + idx * (laneW + laneGap);
 
-      // Hardwood Lane Court
+      // Lane Court
       const court = new THREE.Mesh(
         new THREE.BoxGeometry(laneW, 0.14, 14.5),
         new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.35, metalness: 0.05 }),
@@ -275,13 +349,13 @@ export function BasketballGame({
 
       const arc = new THREE.Mesh(
         new THREE.RingGeometry(laneW * 0.36, laneW * 0.39, 28, 1, 0, Math.PI),
-        new THREE.MeshBasicMaterial({ color: '#fef3c7', side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({ color: theme.arcColor, side: THREE.DoubleSide }),
       );
       arc.rotation.x = -Math.PI / 2;
       arc.position.set(cx, 0.155, -5.2);
       scene.add(arc);
 
-      // Composite 3D Hoop Assembly (moves horizontally during final 20s)
+      // Composite 3D Hoop Assembly
       const hoopGroup = new THREE.Group();
       hoopGroup.position.set(cx, 0.14, -5.8);
 
@@ -300,7 +374,12 @@ export function BasketballGame({
 
       const boardFrame = new THREE.Mesh(
         new THREE.BoxGeometry(2.5, 1.65, 0.12),
-        new THREE.MeshStandardMaterial({ color: l.color, roughness: 0.35 }),
+        new THREE.MeshStandardMaterial({
+          color: mapId === 'neon' ? '#22d3ee' : l.color,
+          emissive: mapId === 'neon' ? '#06b6d4' : '#000000',
+          emissiveIntensity: mapId === 'neon' ? 0.9 : 0,
+          roughness: 0.35,
+        }),
       );
       boardFrame.position.set(0, 3.85, 0);
       boardFrame.castShadow = true;
@@ -313,13 +392,19 @@ export function BasketballGame({
 
       const targetSquare = new THREE.Mesh(
         new THREE.BoxGeometry(0.85, 0.62, 0.16),
-        new THREE.MeshStandardMaterial({ color: '#f43f5e', roughness: 0.35 }),
+        new THREE.MeshStandardMaterial({ color: theme.targetColor, roughness: 0.35 }),
       );
       targetSquare.position.set(0, 3.62, 0.015);
 
       const rim = new THREE.Mesh(
         new THREE.TorusGeometry(0.46, 0.055, 10, 24),
-        new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.25, metalness: 0.45 }),
+        new THREE.MeshStandardMaterial({
+          color: theme.rimColor,
+          emissive: mapId === 'neon' ? theme.rimColor : '#000000',
+          emissiveIntensity: mapId === 'neon' ? 0.8 : 0,
+          roughness: 0.25,
+          metalness: 0.45,
+        }),
       );
       rim.rotation.x = Math.PI / 2;
       rim.position.set(0, 3.25, 0.58);
@@ -327,7 +412,12 @@ export function BasketballGame({
 
       const net = new THREE.Mesh(
         new THREE.CylinderGeometry(0.42, 0.26, 0.68, 12, 3, true),
-        new THREE.MeshBasicMaterial({ color: '#f8fafc', wireframe: true, transparent: true, opacity: 0.72 }),
+        new THREE.MeshBasicMaterial({
+          color: mapId === 'street' ? '#cbd5e1' : '#f8fafc',
+          wireframe: true,
+          transparent: true,
+          opacity: 0.72,
+        }),
       );
       net.position.set(0, 2.9, 0.58);
 
@@ -471,7 +561,7 @@ export function BasketballGame({
     return () => {
       studio.dispose();
     };
-  }, []);
+  }, [mapId]);
 
   return (
     <div className="relative w-full h-full">

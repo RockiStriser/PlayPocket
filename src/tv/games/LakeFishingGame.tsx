@@ -13,6 +13,7 @@ import {
 
 interface LakeFishingGameProps {
   players: Player[];
+  mapId?: string;
   latestSensorEvent: SensorEventPayload | null;
   onFinishGame: (finalScores: Record<string, { score: number; stats?: Record<string, number> }>) => void;
   onTriggerHaptic: (playerId: string, pattern: number | number[]) => void;
@@ -65,6 +66,7 @@ function createFishGroup(colorHex: string, scale = 1): THREE.Group {
 
 export function LakeFishingGame({
   players,
+  mapId = 'sunset',
   latestSensorEvent,
   onFinishGame,
   onTriggerHaptic,
@@ -204,20 +206,30 @@ export function LakeFishingGame({
     const mount = mountRef.current;
     if (!mount) return;
 
+    const isMist = mapId === 'mist';
+    const isSakura = mapId === 'sakura';
+
     const studio = createStudioScene(mount, {
       fov: 48,
-      bgColor: 0x1e3a5f,
-      fogNear: 28,
-      fogFar: 92,
+      bgColor: isMist ? 0x334155 : isSakura ? 0x1e1b4b : 0x1e3a5f,
+      fogNear: isMist ? 20 : 28,
+      fogFar: isMist ? 72 : 92,
       exposure: 1.12,
       testId: 'fishing-canvas',
     });
     const { scene, camera, maxAnisotropy } = studio;
 
-    const hemi = new THREE.HemisphereLight(0xfde68a, 0x0c4a6e, 0.85);
+    const hemi = new THREE.HemisphereLight(
+      isMist ? 0xe2e8f0 : isSakura ? 0xfbcfe8 : 0xfde68a,
+      isMist ? 0x0f172a : isSakura ? 0x1e1b4b : 0x0c4a6e,
+      0.85,
+    );
     scene.add(hemi);
 
-    const sunLight = new THREE.DirectionalLight(0xffedd5, 1.85);
+    const sunLight = new THREE.DirectionalLight(
+      isMist ? 0xe2e8f0 : isSakura ? 0xf9a8d4 : 0xffedd5,
+      1.85,
+    );
     sunLight.position.set(12, 16, -24);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
@@ -228,10 +240,12 @@ export function LakeFishingGame({
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
-    // Golden Sunset Sun Disc
+    // Sun or Full Moon Disc
     const sunDisc = new THREE.Mesh(
       new THREE.SphereGeometry(5.5, 20, 16),
-      new THREE.MeshBasicMaterial({ color: '#fbbf24' }),
+      new THREE.MeshBasicMaterial({
+        color: isMist ? '#e2e8f0' : isSakura ? '#fef08a' : '#fbbf24',
+      }),
     );
     sunDisc.position.set(8, 12, -74);
     scene.add(sunDisc);
@@ -244,7 +258,7 @@ export function LakeFishingGame({
       waterBaseY[i] = waterGeo.attributes.position.getY(i);
     }
     const waterMat = new THREE.MeshStandardMaterial({
-      color: '#0284c7',
+      color: isMist ? '#0369a1' : isSakura ? '#0d9488' : '#0284c7',
       roughness: 0.18,
       metalness: 0.35,
       transparent: true,
@@ -258,28 +272,64 @@ export function LakeFishingGame({
     // Lakebed beneath translucent water
     const lakeBed = new THREE.Mesh(
       new THREE.PlaneGeometry(140, 100),
-      new THREE.MeshStandardMaterial({ color: '#082f49', roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({
+        color: isSakura ? '#042f2e' : '#082f49',
+        roughness: 0.95,
+      }),
     );
     lakeBed.rotation.x = -Math.PI / 2;
     lakeBed.position.set(0, -1.8, -24);
     scene.add(lakeBed);
 
-    // Far Shoreline & Distant Pine Trees
+    // Far Shoreline & Map-Specific Shoreline Flora / Cliffs
     const shore = new THREE.Mesh(
       new THREE.BoxGeometry(140, 2.5, 18),
-      new THREE.MeshStandardMaterial({ color: '#14532d', roughness: 0.92 }),
+      new THREE.MeshStandardMaterial({
+        color: isMist ? '#334155' : isSakura ? '#1e293b' : '#14532d',
+        roughness: 0.92,
+      }),
     );
     shore.position.set(0, 0.5, -44);
     scene.add(shore);
 
-    const trees: { x: number; y: number; z: number; scale?: number }[] = [];
-    for (let i = -10; i <= 10; i++) {
-      trees.push({ x: i * 4.2 + (i % 2) * 1.1, y: 1.5, z: -40 - (i % 3) * 2.5, scale: 1.2 + (Math.abs(i) % 3) * 0.35 });
+    if (isMist) {
+      const cliffMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 });
+      for (let i = -8; i <= 8; i++) {
+        const h = 4 + (Math.abs(i * 3) % 5) * 1.8;
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(3.2, h, 6), cliffMat);
+        spire.position.set(i * 5.2, 1.2 + h / 2, -41 - (Math.abs(i) % 3) * 2.2);
+        scene.add(spire);
+      }
+    } else if (isSakura) {
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.9 });
+      const blossomMat = new THREE.MeshStandardMaterial({ color: '#f472b6', roughness: 0.8 });
+      for (let i = -8; i <= 8; i++) {
+        const tx = i * 5.0 + (i % 2);
+        const tz = -39 - (Math.abs(i) % 3) * 2.2;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 2.4, 7), trunkMat);
+        trunk.position.set(tx, 2.2, tz);
+        const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.75, 10, 8), blossomMat);
+        canopy.scale.set(1.25, 0.85, 1.15);
+        canopy.position.set(tx, 3.8, tz);
+        scene.add(trunk, canopy);
+      }
+    } else {
+      const trees: { x: number; y: number; z: number; scale?: number }[] = [];
+      for (let i = -10; i <= 10; i++) {
+        trees.push({ x: i * 4.2 + (i % 2) * 1.1, y: 1.5, z: -40 - (i % 3) * 2.5, scale: 1.2 + (Math.abs(i) % 3) * 0.35 });
+      }
+      createPineTreeInstanced(scene, trees);
     }
-    createPineTreeInstanced(scene, trees);
 
     // Composite 3D Wooden Dock in Foreground
-    const dockTex = createWoodPlankTexture(maxAnisotropy, '#92400e', '#451a03', 10, 4, 1);
+    const dockTex = createWoodPlankTexture(
+      maxAnisotropy,
+      isMist ? '#475569' : isSakura ? '#5c2810' : '#92400e',
+      isMist ? '#1e293b' : '#451a03',
+      10,
+      4,
+      1,
+    );
     const dockGroup = new THREE.Group();
     const dockDeck = new THREE.Mesh(
       new THREE.BoxGeometry(24, 0.35, 5.2),
@@ -290,12 +340,28 @@ export function LakeFishingGame({
     dockDeck.castShadow = true;
     dockGroup.add(dockDeck);
 
-    const pilingMat = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.9 });
+    const pilingMat = new THREE.MeshStandardMaterial({
+      color: isMist ? '#334155' : '#451a03',
+      roughness: 0.9,
+    });
     for (const px of [-10, -5, 0, 5, 10]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 3.2, 10), pilingMat);
       post.position.set(px, 0.2, 3.8);
       post.castShadow = true;
       dockGroup.add(post);
+
+      if (isSakura && Math.abs(px) === 10) {
+        const lantern = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.55, 0.45),
+          new THREE.MeshStandardMaterial({
+            color: '#fde68a',
+            emissive: '#f59e0b',
+            emissiveIntensity: 1.4,
+          }),
+        );
+        lantern.position.set(px, 2.05, 3.8);
+        dockGroup.add(lantern);
+      }
     }
     scene.add(dockGroup);
 
@@ -544,7 +610,7 @@ export function LakeFishingGame({
     return () => {
       studio.dispose();
     };
-  }, []);
+  }, [mapId]);
 
   return (
     <div className="relative w-full h-full">

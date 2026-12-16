@@ -16,6 +16,7 @@ import {
 interface SmashCourtGameProps {
   players: Player[];
   sport: SmashSport;
+  mapId?: string;
   latestSensorEvent: SensorEventPayload | null;
   onFinishGame: (finalScores: Record<string, { score: number; stats?: Record<string, number> }>) => void;
   onTriggerHaptic: (playerId: string, pattern: number | number[]) => void;
@@ -48,9 +49,53 @@ function createShuttlecockGroup(): THREE.Group {
   return g;
 }
 
+function createPongPaddleGroup(
+  colorHex: string,
+  shadowTex: THREE.CanvasTexture,
+): { group: THREE.Group; armPivot: THREE.Group } {
+  const group = new THREE.Group();
+  const armPivot = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 0.36, 0.42),
+    new THREE.MeshPhysicalMaterial({
+      color: colorHex,
+      roughness: 0.2,
+      metalness: 0.25,
+      clearcoat: 1.0,
+    }),
+  );
+  body.position.y = 0.26;
+  body.castShadow = true;
+
+  const neonTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(1.62, 0.1, 0.46),
+    new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      emissive: colorHex,
+      emissiveIntensity: 1.4,
+      roughness: 0.2,
+    }),
+  );
+  neonTrim.position.y = 0.28;
+
+  const capMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4, metalness: 0.6 });
+  for (const sx of [-0.9, 0.9]) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.38, 12), capMat);
+    cap.position.set(sx, 0.26, 0);
+    cap.castShadow = true;
+    armPivot.add(cap);
+  }
+
+  armPivot.add(body, neonTrim);
+  group.add(armPivot, createContactShadow(0.9, 0.42, shadowTex));
+  return { group, armPivot };
+}
+
 export function SmashCourtGame({
   players,
   sport,
+  mapId = 'emerald',
   latestSensorEvent,
   onFinishGame,
   onTriggerHaptic,
@@ -148,28 +193,34 @@ export function SmashCourtGame({
     if (!paddle) return;
 
     paddle.swingAnim = 0.32;
+    const isPong = sport === 'pong';
     const isTeamA = Boolean(pA);
-    const targetY = isTeamA ? 0.78 : -0.78;
+    const targetY = isTeamA ? 0.82 : -0.82;
     const distY = Math.abs(sim.ball.y - targetY);
     const distX = Math.abs(sim.ball.x - paddle.x);
 
     const headingToSide = isTeamA ? sim.ball.vy > 0 : sim.ball.vy < 0;
-    if (headingToSide && distY < 0.38 && distX < 0.42) {
+    const hitWindowY = isPong ? 0.34 : 0.38;
+    const hitWindowX = isPong ? 0.34 : 0.42;
+
+    if (headingToSide && distY < hitWindowY && distX < hitWindowX) {
       const timingDeltaMs = (distY / Math.max(0.5, Math.abs(sim.ball.vy))) * 450;
       const { quality, speedMultiplier } = computeSmashHitQuality(timingDeltaMs, swingAccel);
-      if (quality !== 'MISS') {
+      if (quality !== 'MISS' || isPong) {
         const isSmash = quality === 'PERFECT' || shotType === 'smash';
         const dirY = isTeamA ? -1 : 1;
-        const aimSpread = (paddle.x - sim.ball.x) * -0.9 + (Math.random() - 0.5) * 0.25;
-        sim.ball.vy = dirY * (sport === 'badminton' ? 1.05 : 1.15) * speedMultiplier;
-        sim.ball.vx = Math.max(-0.85, Math.min(0.85, aimSpread));
-        sim.ball.vz = shotType === 'lob' ? 1.2 : isSmash ? 0.45 : 0.78;
-        sim.ball.z = 0.32;
+        const aimSpread = (sim.ball.x - paddle.x) * 1.45 + (Math.random() - 0.5) * 0.16;
+        const baseSpeed = isPong ? (isSmash ? 1.52 : 1.24) : sport === 'badminton' ? 1.05 : 1.15;
+        const mult = isPong ? 1 : speedMultiplier;
+        sim.ball.vy = dirY * baseSpeed * mult;
+        sim.ball.vx = Math.max(-1.05, Math.min(1.05, aimSpread));
+        sim.ball.vz = isPong ? 0 : shotType === 'lob' ? 1.2 : isSmash ? 0.45 : 0.78;
+        sim.ball.z = isPong ? 0.1 : 0.32;
         sim.ball.lastHitter = isTeamA ? 'a' : 'b';
         sim.ball.flashTimer = 0.08;
         sim.pendingBurst = {
           x: sim.ball.x * (COURT_W * 0.46),
-          y: 0.4 + sim.ball.z * 2.2,
+          y: isPong ? 0.4 : 0.4 + sim.ball.z * 2.2,
           z: sim.ball.y * (COURT_L * 0.46),
           color: isSmash ? '#fde047' : '#ffffff',
         };
@@ -178,11 +229,11 @@ export function SmashCourtGame({
           paddle.smashes += 1;
           sim.hitstop = 0.045;
           sim.shake = 0.55;
-          sim.callout = 'SMASH!';
+          sim.callout = isPong ? 'POWER SMASH!' : 'SMASH!';
           sim.calloutTimer = 0.7;
           soundEngine.playRacketHit(true);
         } else {
-          sim.callout = quality === 'GOOD' ? 'Bagus!' : 'Masuk!';
+          sim.callout = quality === 'GOOD' ? 'Bagus!' : 'Pantul!';
           sim.calloutTimer = 0.5;
           soundEngine.playRacketHit(false);
         }
@@ -202,7 +253,8 @@ export function SmashCourtGame({
       const all = [...sim.paddles.a, ...sim.paddles.b];
       const p = all.find((item) => item.id === latestSensorEvent.playerId);
       if (p && typeof latestSensorEvent.moveDir === 'number') {
-        p.vx = latestSensorEvent.moveDir * 1.45;
+        const clamped = Math.max(-1, Math.min(1, latestSensorEvent.moveDir));
+        p.vx = clamped * (sport === 'pong' ? 1.75 : 1.55);
       }
     } else if (latestSensorEvent.type === 'smash_swing') {
       attemptSwing(
@@ -211,7 +263,7 @@ export function SmashCourtGame({
         latestSensorEvent.shotType,
       );
     }
-  }, [latestSensorEvent]);
+  }, [latestSensorEvent, sport]);
 
   useEffect(() => {
     const keys = new Set<string>();
@@ -246,7 +298,17 @@ export function SmashCourtGame({
     const mount = mountRef.current;
     if (!mount) return;
 
-    const bgColor = sport === 'tennis' ? 0x0b2a22 : 0x0f253d;
+    const isClay = mapId === 'clay';
+    const isMidnight = mapId === 'midnight';
+    const isPong = sport === 'pong';
+
+    const bgColor = isMidnight
+      ? 0x050816
+      : isClay
+      ? 0x2a140d
+      : sport === 'tennis'
+      ? 0x0b2a22
+      : 0x0f253d;
     const studio = createStudioScene(mount, {
       fov: 48,
       bgColor,
@@ -257,10 +319,14 @@ export function SmashCourtGame({
     });
     const { scene, camera, maxAnisotropy } = studio;
 
-    const hemi = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.85);
+    const hemi = new THREE.HemisphereLight(
+      isClay ? 0xfed7aa : isMidnight ? 0xa5f3fc : 0xbae6fd,
+      isClay ? 0x431407 : 0x1e293b,
+      0.85,
+    );
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff5db, 1.8);
+    const sun = new THREE.DirectionalLight(isClay ? 0xffd6a5 : isMidnight ? 0xe0f2fe : 0xfff5db, 1.85);
     sun.position.set(10, 16, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -272,20 +338,20 @@ export function SmashCourtGame({
     scene.add(sun);
 
     const shadowTex = createRadialShadowTexture();
-    const courtTex = createTurfTexture(
-      maxAnisotropy,
-      sport === 'tennis' ? '#15803d' : '#0d9488',
-      sport === 'tennis' ? '#166534' : '#0f766e',
-      8,
-      1,
-      2,
-    );
+    const courtColors: [string, string] = isMidnight
+      ? ['#0f172a', '#1e293b']
+      : isClay
+      ? ['#c2410c', '#9a3412']
+      : sport === 'tennis'
+      ? ['#15803d', '#166534']
+      : ['#0d9488', '#0f766e'];
+    const courtTex = createTurfTexture(maxAnisotropy, courtColors[0], courtColors[1], 8, 1, 2);
 
     // Extended Arena Ground
     const surround = new THREE.Mesh(
       new THREE.PlaneGeometry(90, 90),
       new THREE.MeshStandardMaterial({
-        color: sport === 'tennis' ? '#0c3b2e' : '#102a43',
+        color: isMidnight ? '#030712' : isClay ? '#431407' : sport === 'tennis' ? '#0c3b2e' : '#102a43',
         roughness: 0.9,
       }),
     );
@@ -297,14 +363,25 @@ export function SmashCourtGame({
     // Court Surface
     const court = new THREE.Mesh(
       new THREE.BoxGeometry(COURT_W, 0.08, COURT_L),
-      new THREE.MeshStandardMaterial({ map: courtTex, roughness: 0.75, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({
+        map: courtTex,
+        roughness: isMidnight ? 0.35 : 0.75,
+        metalness: isMidnight ? 0.25 : 0.05,
+      }),
     );
     court.position.y = -0.04;
     court.receiveShadow = true;
     scene.add(court);
 
-    // Crisp 3D White Court Boundary Lines
-    const lineMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4 });
+    // Crisp 3D Court Boundary Lines
+    const lineMat = isMidnight
+      ? new THREE.MeshStandardMaterial({
+          color: '#38bdf8',
+          emissive: '#0284c7',
+          emissiveIntensity: 1.2,
+          roughness: 0.25,
+        })
+      : new THREE.MeshStandardMaterial({ color: isClay ? '#fef3c7' : '#f8fafc', roughness: 0.4 });
     const addLine = (w: number, l: number, x: number, z: number) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, l), lineMat);
       m.position.set(x, 0.01, z);
@@ -318,36 +395,66 @@ export function SmashCourtGame({
     addLine(COURT_W, 0.12, 0, -COURT_L * 0.28);
     addLine(COURT_W, 0.12, 0, COURT_L * 0.28);
 
-    // 3D Net Assembly (Posts + Top Tape + Net Mesh)
-    const netH = sport === 'badminton' ? 1.55 : 1.08;
-    const postMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.3, metalness: 0.6 });
-    for (const sx of [-COURT_W / 2 - 0.35, COURT_W / 2 + 0.35]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, netH + 0.12, 12), postMat);
-      post.position.set(sx, (netH + 0.12) / 2, 0);
-      post.castShadow = true;
-      scene.add(post);
+    if (isPong) {
+      // Pong Side Bank Bumper Rails + Glowing Center Divider Line
+      const bumperMat = new THREE.MeshStandardMaterial({
+        color: isMidnight ? '#22d3ee' : '#f59e0b',
+        emissive: isMidnight ? '#0891b2' : '#b45309',
+        emissiveIntensity: 0.9,
+        roughness: 0.3,
+      });
+      for (const sx of [-COURT_W / 2 - 0.15, COURT_W / 2 + 0.15]) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, COURT_L), bumperMat);
+        wall.position.set(sx, 0.2, 0);
+        wall.castShadow = true;
+        scene.add(wall);
+      }
+      const centerLine = new THREE.Mesh(
+        new THREE.BoxGeometry(COURT_W, 0.04, 0.14),
+        new THREE.MeshStandardMaterial({
+          color: '#f8fafc',
+          emissive: isMidnight ? '#38bdf8' : '#000000',
+          emissiveIntensity: isMidnight ? 0.9 : 0,
+        }),
+      );
+      centerLine.position.set(0, 0.02, 0);
+      scene.add(centerLine);
+    } else {
+      // 3D Net Assembly (Posts + Top Tape + Net Mesh)
+      const netH = sport === 'badminton' ? 1.55 : 1.08;
+      const postMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.3, metalness: 0.6 });
+      for (const sx of [-COURT_W / 2 - 0.35, COURT_W / 2 + 0.35]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, netH + 0.12, 12), postMat);
+        post.position.set(sx, (netH + 0.12) / 2, 0);
+        post.castShadow = true;
+        scene.add(post);
+      }
+      const netMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(COURT_W + 0.7, netH * 0.65, 16, 4),
+        new THREE.MeshStandardMaterial({
+          color: '#f8fafc',
+          transparent: true,
+          opacity: 0.38,
+          wireframe: true,
+        }),
+      );
+      netMesh.position.set(0, netH * 0.65, 0);
+      scene.add(netMesh);
+
+      const netTape = new THREE.Mesh(
+        new THREE.BoxGeometry(COURT_W + 0.7, 0.08, 0.06),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 }),
+      );
+      netTape.position.set(0, netH, 0);
+      scene.add(netTape);
     }
-    const netMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(COURT_W + 0.7, netH * 0.65, 16, 4),
-      new THREE.MeshStandardMaterial({
-        color: '#f8fafc',
-        transparent: true,
-        opacity: 0.38,
-        wireframe: true,
-      }),
-    );
-    netMesh.position.set(0, netH * 0.65, 0);
-    scene.add(netMesh);
 
-    const netTape = new THREE.Mesh(
-      new THREE.BoxGeometry(COURT_W + 0.7, 0.08, 0.06),
-      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 }),
-    );
-    netTape.position.set(0, netH, 0);
-    scene.add(netTape);
-
-    // Natural perimeter: Stepped 3-Tier Bleachers & Pine trees outside arena
-    const bleacherColors = ['#334155', '#1e293b', '#475569'];
+    // Natural perimeter: Stepped 3-Tier Bleachers & Foliage
+    const bleacherColors = isMidnight
+      ? ['#1e1b4b', '#312e81', '#0f172a']
+      : isClay
+      ? ['#7c2d12', '#9a3412', '#431407']
+      : ['#334155', '#1e293b', '#475569'];
     for (const sx of [-1, 1]) {
       for (let t = 0; t < 3; t++) {
         const stand = new THREE.Mesh(
@@ -358,39 +465,71 @@ export function SmashCourtGame({
         stand.receiveShadow = true;
         scene.add(stand);
       }
+      if (isMidnight) {
+        const neonStrip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.16, 17.5),
+          new THREE.MeshStandardMaterial({
+            color: sx < 0 ? '#ec4899' : '#22d3ee',
+            emissive: sx < 0 ? '#ec4899' : '#22d3ee',
+            emissiveIntensity: 1.5,
+          }),
+        );
+        neonStrip.position.set(sx * 8.1, 0.9, 0);
+        scene.add(neonStrip);
+      }
     }
-    createPineTreeInstanced(scene, [
-      { x: -13, y: 0, z: -13 },
-      { x: -11, y: 0, z: -16 },
-      { x: 12, y: 0, z: -14 },
-      { x: 14, y: 0, z: -10 },
-      { x: -14, y: 0, z: 9 },
-      { x: 14, y: 0, z: 10 },
-    ]);
+    if (!isMidnight) {
+      createPineTreeInstanced(scene, [
+        { x: -13, y: 0, z: -13 },
+        { x: -11, y: 0, z: -16 },
+        { x: 12, y: 0, z: -14 },
+        { x: 14, y: 0, z: -10 },
+        { x: -14, y: 0, z: 9 },
+        { x: 14, y: 0, z: 10 },
+      ]);
+    }
 
-    // Composite 3D Athletes with Rackets
+    // Composite 3D Athletes OR 3D Neon Pong Paddles
     const teamAMeshes = simRef.current.paddles.a.map((p) => {
-      const char = createCompositeCharacter(p.color, { withRacket: true, sport });
-      char.group.rotation.y = Math.PI; // face net (-Z)
-      char.group.add(createContactShadow(0.55, 0.42, shadowTex));
+      const char = isPong
+        ? createPongPaddleGroup(p.color, shadowTex)
+        : createCompositeCharacter(p.color, { withRacket: true, sport });
+      if (!isPong) char.group.rotation.y = Math.PI; // face net (-Z)
+      if (!isPong) char.group.add(createContactShadow(0.55, 0.42, shadowTex));
       scene.add(char.group);
       return char;
     });
     const teamBMeshes = simRef.current.paddles.b.map((p) => {
-      const char = createCompositeCharacter(p.color, { withRacket: true, sport });
-      char.group.rotation.y = 0; // face net (+Z)
-      char.group.add(createContactShadow(0.55, 0.42, shadowTex));
+      const char = isPong
+        ? createPongPaddleGroup(p.color, shadowTex)
+        : createCompositeCharacter(p.color, { withRacket: true, sport });
+      if (!isPong) char.group.add(createContactShadow(0.55, 0.42, shadowTex));
       scene.add(char.group);
       return char;
     });
 
-    // 3D Ball or Shuttlecock + Ground Hit Telegraph Ring + Altitude Shadow
+    // 3D Ball / Shuttlecock / Pong Puck + Shadow + Hit Ring
     const ballMesh =
       sport === 'badminton'
         ? createShuttlecockGroup()
+        : isPong
+        ? new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 18, 16),
+            new THREE.MeshStandardMaterial({
+              color: '#38bdf8',
+              emissive: '#0ea5e9',
+              emissiveIntensity: 1.4,
+              roughness: 0.2,
+            }),
+          )
         : new THREE.Mesh(
             new THREE.SphereGeometry(0.18, 18, 16),
-            new THREE.MeshStandardMaterial({ color: '#d9f99d', roughness: 0.55, emissive: '#365314', emissiveIntensity: 0.25 }),
+            new THREE.MeshStandardMaterial({
+              color: '#d9f99d',
+              roughness: 0.55,
+              emissive: '#365314',
+              emissiveIntensity: 0.25,
+            }),
           );
     ballMesh.castShadow = true;
     scene.add(ballMesh);
@@ -428,18 +567,18 @@ export function SmashCourtGame({
         const dt = rawDt;
 
         for (const p of sim.paddles.a) {
-          p.x = Math.max(-0.88, Math.min(0.88, p.x + p.vx * dt));
+          p.x = Math.max(-0.84, Math.min(0.84, p.x + p.vx * dt));
           p.swingAnim = Math.max(0, p.swingAnim - dt);
         }
         for (const p of sim.paddles.b) {
           if ('isAi' in p && p.isAi) {
             const diff = sim.ball.x - p.x;
-            p.x += Math.sign(diff) * Math.min(Math.abs(diff), 1.05 * dt);
-            if (sim.ball.vy < 0 && sim.ball.y < -0.58 && sim.ball.y > -0.9) {
+            p.x += Math.sign(diff) * Math.min(Math.abs(diff), (isPong ? 1.18 : 1.05) * dt);
+            if (!isPong && sim.ball.vy < 0 && sim.ball.y < -0.58 && sim.ball.y > -0.9) {
               attemptSwing(p.id, 18, 'forehand');
             }
           } else {
-            p.x = Math.max(-0.88, Math.min(0.88, p.x + p.vx * dt));
+            p.x = Math.max(-0.84, Math.min(0.84, p.x + p.vx * dt));
           }
           p.swingAnim = Math.max(0, p.swingAnim - dt);
         }
@@ -447,22 +586,68 @@ export function SmashCourtGame({
         const b = sim.ball;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
-        b.z += b.vz * dt;
-        b.vz -= (sport === 'badminton' ? 2.1 : 1.6) * dt;
         b.flashTimer = Math.max(0, b.flashTimer - dt);
 
-        if (sport === 'badminton') {
-          b.vy *= 1 - 0.18 * dt;
-        }
+        if (isPong) {
+          b.z = 0.1;
+          // Automatic paddle collision in Pong so tilt-only movement plays seamlessly
+          if (b.vy > 0 && b.y >= 0.78 && b.y <= 0.92) {
+            const hitter = sim.paddles.a.find((p) => Math.abs(b.x - p.x) < 0.25);
+            if (hitter) {
+              b.y = 0.77;
+              b.vy = -Math.min(1.85, Math.abs(b.vy) * 1.06 + 0.06);
+              b.vx = Math.max(-1.05, Math.min(1.05, (b.x - hitter.x) * 2.4 + hitter.vx * 0.25));
+              hitter.swingAnim = 0.2;
+              soundEngine.playRacketHit(false);
+              sim.pendingBurst = {
+                x: b.x * (COURT_W * 0.45),
+                y: 0.35,
+                z: 0.8 * (COURT_L * 0.45),
+                color: hitter.color,
+              };
+            }
+          } else if (b.vy < 0 && b.y <= -0.78 && b.y >= -0.92) {
+            const hitter = sim.paddles.b.find((p) => Math.abs(b.x - p.x) < 0.25);
+            if (hitter) {
+              b.y = -0.77;
+              b.vy = Math.min(1.85, Math.abs(b.vy) * 1.06 + 0.06);
+              b.vx = Math.max(-1.05, Math.min(1.05, (b.x - hitter.x) * 2.4));
+              hitter.swingAnim = 0.2;
+              soundEngine.playRacketHit(false);
+              sim.pendingBurst = {
+                x: b.x * (COURT_W * 0.45),
+                y: 0.35,
+                z: -0.8 * (COURT_L * 0.45),
+                color: hitter.color,
+              };
+            }
+          }
+        } else {
+          b.z += b.vz * dt;
+          b.vz -= (sport === 'badminton' ? 2.1 : 1.6) * dt;
 
-        if (b.z <= 0) {
-          b.z = 0;
-          b.vz = Math.abs(b.vz) * (sport === 'tennis' ? 0.72 : 0.22);
+          if (sport === 'badminton') {
+            b.vy *= 1 - 0.18 * dt;
+          }
+
+          if (b.z <= 0) {
+            b.z = 0;
+            b.vz = Math.abs(b.vz) * (sport === 'tennis' ? 0.72 : 0.22);
+          }
         }
 
         if (Math.abs(b.x) > 0.92) {
           b.x = Math.sign(b.x) * 0.92;
-          b.vx *= -0.85;
+          b.vx *= isPong ? -1 : -0.85;
+          if (isPong) {
+            soundEngine.playClick();
+            sim.pendingBurst = {
+              x: b.x * (COURT_W * 0.45),
+              y: 0.35,
+              z: b.y * (COURT_L * 0.45),
+              color: '#38bdf8',
+            };
+          }
         }
 
         if (b.y > 1.05 || b.y < -1.05) {
@@ -507,21 +692,29 @@ export function SmashCourtGame({
         }
       }
 
-      // Sync 3D Players
+      // Sync 3D Players / Paddles
       sim.paddles.a.forEach((p, idx) => {
         const char = teamAMeshes[idx];
         char.group.position.set(p.x * (COURT_W * 0.45), 0, 0.85 * (COURT_L * 0.45));
-        char.armPivot.rotation.x = p.swingAnim > 0 ? -Math.sin(p.swingAnim * 18) * 1.4 : 0;
+        if (isPong) {
+          char.armPivot.position.z = p.swingAnim > 0 ? -Math.sin(p.swingAnim * 18) * 0.28 : 0;
+        } else {
+          char.armPivot.rotation.x = p.swingAnim > 0 ? -Math.sin(p.swingAnim * 18) * 1.4 : 0;
+        }
       });
       sim.paddles.b.forEach((p, idx) => {
         const char = teamBMeshes[idx];
         char.group.position.set(p.x * (COURT_W * 0.45), 0, -0.85 * (COURT_L * 0.45));
-        char.armPivot.rotation.x = p.swingAnim > 0 ? -Math.sin(p.swingAnim * 18) * 1.4 : 0;
+        if (isPong) {
+          char.armPivot.position.z = p.swingAnim > 0 ? Math.sin(p.swingAnim * 18) * 0.28 : 0;
+        } else {
+          char.armPivot.rotation.x = p.swingAnim > 0 ? -Math.sin(p.swingAnim * 18) * 1.4 : 0;
+        }
       });
 
-      // Sync 3D Ball / Shuttlecock
+      // Sync 3D Ball / Shuttlecock / Pong Puck
       const bx = sim.ball.x * (COURT_W * 0.45);
-      const by = 0.25 + sim.ball.z * 2.4;
+      const by = isPong ? 0.28 : 0.25 + sim.ball.z * 2.4;
       const bz = sim.ball.y * (COURT_L * 0.45);
       ballMesh.position.set(bx, by, bz);
       if (sport === 'badminton') {
@@ -533,15 +726,15 @@ export function SmashCourtGame({
       ballShadow.position.set(bx, 0.02, bz);
       ballShadow.scale.setScalar(Math.max(0.45, 1 - sim.ball.z * 0.3));
 
-      const inHitWindow = Math.abs(sim.ball.y) > 0.45 && Math.abs(sim.ball.y) < 0.96;
+      const inHitWindow = !isPong && Math.abs(sim.ball.y) > 0.45 && Math.abs(sim.ball.y) < 0.96;
       hitRing.visible = inHitWindow;
       hitRing.position.set(bx, 0.03, bz);
 
       // Subtle damped camera follow + trauma shake
       const shakeAmt = sim.shake * sim.shake * 0.28;
       camera.position.x = THREE.MathUtils.damp(camera.position.x, bx * 0.25, 4, rawDt) + (Math.random() - 0.5) * shakeAmt;
-      camera.position.y = 8.4 + (Math.random() - 0.5) * shakeAmt;
-      camera.position.z = 13.6;
+      camera.position.y = (isPong ? 9.6 : 8.4) + (Math.random() - 0.5) * shakeAmt;
+      camera.position.z = isPong ? 13.0 : 13.6;
       camera.lookAt(bx * 0.15, 0.6, 0);
 
       particles.update(rawDt);
@@ -550,7 +743,9 @@ export function SmashCourtGame({
     return () => {
       studio.dispose();
     };
-  }, [sport]);
+  }, [sport, mapId]);
+
+  const sportLabel = sport === 'tennis' ? 'Tennis' : sport === 'badminton' ? 'Badminton' : 'Pong';
 
   return (
     <div className="relative w-full h-full">
@@ -558,7 +753,7 @@ export function SmashCourtGame({
 
       <div className="pointer-events-none absolute top-4 left-4 bg-[#12192E]/90 border border-slate-700/80 rounded-xl px-4 py-2.5">
         <div className="text-xs text-slate-400">
-          Smash Court · {sport === 'tennis' ? 'Tennis' : 'Badminton'} (Target {WIN_SCORE} Poin)
+          Smash Court · {sportLabel} (Target {WIN_SCORE} Poin)
         </div>
         <div className="font-mono text-xl font-bold text-white tabular-nums mt-0.5">
           Tim Bawah {scoreHud.teamA} — {scoreHud.teamB} Tim Atas
@@ -573,7 +768,9 @@ export function SmashCourtGame({
 
       {players.length === 0 && (
         <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 bg-[#12192E]/90 border border-slate-700 rounded-xl px-4 py-2 text-xs text-slate-300">
-          Mode Latihan Solo: Panah Kiri/Kanan bergerak · Spasi untuk Smash!
+          {sport === 'pong'
+            ? 'Mode Latihan Solo: Panah Kiri/Kanan geser paddle · Spasi Power Smash!'
+            : 'Mode Latihan Solo: Panah Kiri/Kanan bergerak · Spasi untuk Smash!'}
         </div>
       )}
     </div>

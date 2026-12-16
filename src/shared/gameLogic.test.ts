@@ -7,15 +7,18 @@ import {
   computePodiumAwards,
   computeQuizScore,
   computeSmashHitQuality,
+  computeSmashMoveFromTilt,
   computeSoccerKick,
   computeSteeringFromTilt,
   generateRoomCode,
+  getDefaultSelectedMaps,
   normalizeRoomCode,
+  resolveMapId,
   sanitizeNickname,
   updateFishingTension,
 } from './gameLogic.ts';
 import { pickQuizQuestions } from './quizBank.ts';
-import type { Player } from './types.ts';
+import { GAMES_CATALOG, GAME_MAPS, type Player } from './types.ts';
 
 test('generateRoomCode returns 4 unambiguous uppercase letters', () => {
   const code = generateRoomCode();
@@ -173,4 +176,27 @@ test('computePodiumAwards supports golf, soccer, and basketball awards', () => {
   assert.ok(computePodiumAwards(players, 'golf').some((a) => a.title === 'Hole-in-One!'));
   assert.ok(computePodiumAwards(players, 'soccer').some((a) => a.title === 'Tembok Pertahanan'));
   assert.ok(computePodiumAwards(players, 'basketball').some((a) => a.title === 'Tangan Dingin Swish'));
+});
+
+test('computeSmashMoveFromTilt applies 6-deg deadzone and smooth clamping for portrait & landscape', () => {
+  assert.equal(computeSmashMoveFromTilt(0, 0), 0);
+  assert.equal(computeSmashMoveFromTilt(5, 0), 0);
+  assert.equal(computeSmashMoveFromTilt(-5.5, 0), 0);
+  assert.equal(computeSmashMoveFromTilt(35, 0), 1);
+  assert.equal(computeSmashMoveFromTilt(-45, 0), -1);
+  const mid = computeSmashMoveFromTilt(19, 0);
+  assert.ok(mid > 0.4 && mid < 0.6);
+  // Fallback to beta when gamma is near zero
+  assert.equal(computeSmashMoveFromTilt(0, -32), -1);
+});
+
+test('every game in GAMES_CATALOG has at least 3 maps and resolves cleanly', () => {
+  const defaults = getDefaultSelectedMaps();
+  for (const game of GAMES_CATALOG) {
+    const maps = GAME_MAPS[game.id];
+    assert.ok(Array.isArray(maps) && maps.length >= 3, `${game.id} should have >= 3 maps`);
+    assert.equal(defaults[game.id], maps[0].id);
+    assert.equal(resolveMapId(game.id, maps[1].id), maps[1].id);
+    assert.equal(resolveMapId(game.id, 'nonexistent_map'), maps[0].id);
+  }
 });

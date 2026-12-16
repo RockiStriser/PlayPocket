@@ -136,7 +136,10 @@ export function TvConsole() {
         room={room}
         muted={muted}
         onToggleMute={handleToggleMute}
-        onSelectGame={(gameId: GameId, opts?: { smashSport?: SmashSport; pentathlonMode?: boolean }) => {
+        onSelectGame={(
+          gameId: GameId,
+          opts?: { smashSport?: SmashSport; mapId?: string; pentathlonMode?: boolean },
+        ) => {
           soundEngine.playClick();
           socketRef.current?.emit('leader:select_game', { gameId, ...opts });
         }}

@@ -183,9 +183,10 @@ export function MobileController() {
         room={room}
         me={me}
         onToggleReady={() => socketRef.current?.emit('player:ready')}
-        onSelectGame={(gameId: GameId, opts?: { smashSport?: SmashSport; pentathlonMode?: boolean }) =>
-          socketRef.current?.emit('leader:select_game', { gameId, ...opts })
-        }
+        onSelectGame={(
+          gameId: GameId,
+          opts?: { smashSport?: SmashSport; mapId?: string; pentathlonMode?: boolean },
+        ) => socketRef.current?.emit('leader:select_game', { gameId, ...opts })}
         onStartGame={() => socketRef.current?.emit('leader:start_game', { skipTutorial: false })}
       />
     );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ShieldAlert, Smartphone } from 'lucide-react';
 import { GameArtwork } from '../components/GameArtwork';
-import { GAMES_CATALOG, type RoomState } from '../shared/types';
+import { GAMES_CATALOG, GAME_MAPS, type RoomState } from '../shared/types';
 
 interface TvTutorialOverlayProps {
   room: RoomState;
@@ -10,6 +10,15 @@ interface TvTutorialOverlayProps {
 
 export function TvTutorialOverlay({ room, onSkip }: TvTutorialOverlayProps) {
   const game = GAMES_CATALOG.find((g) => g.id === room.selectedGame) ?? GAMES_CATALOG[0];
+  const mapList = GAME_MAPS[room.selectedGame] ?? [];
+  const activeMap =
+    mapList.find((m) => m.id === room.selectedMaps?.[room.selectedGame]) ?? mapList[0];
+  const smashLabel =
+    room.smashSport === 'tennis'
+      ? 'Tennis'
+      : room.smashSport === 'badminton'
+      ? 'Badminton'
+      : 'Pong';
   const [secondsLeft, setSecondsLeft] = useState(5);
 
   useEffect(() => {
@@ -32,11 +41,11 @@ export function TvTutorialOverlay({ room, onSkip }: TvTutorialOverlayProps) {
               <p className="text-sm font-semibold text-amber-400">
                 {room.pentathlonMode
                   ? `Turnamen Pentathlon · Ronde ${room.pentathlonIndex + 1}/5`
-                  : 'Persiapan Permainan'}
+                  : `Persiapan Permainan${activeMap ? ` · Peta: ${activeMap.name}` : ''}`}
               </p>
               <h1 className="font-display text-3xl lg:text-4xl font-extrabold text-white mt-0.5">
                 {game.title}
-                {game.id === 'smash' ? ` (${room.smashSport === 'tennis' ? 'Tennis' : 'Badminton'})` : ''}
+                {game.id === 'smash' ? ` (${smashLabel})` : ''}
               </h1>
             </div>
           </div>

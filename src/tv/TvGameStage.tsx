@@ -32,6 +32,8 @@ export function TvGameStage({
   onTriggerHaptic,
   onFishingBite,
 }: TvGameStageProps) {
+  const currentMapId = room.selectedMaps?.[room.selectedGame];
+
   return (
     <div className="relative w-screen h-screen bg-[#0B1020] overflow-hidden select-none">
       {/* Compact Top-Right Utility Controls (never backdrop-blur over canvas) */}
@@ -67,6 +69,7 @@ export function TvGameStage({
       {room.selectedGame === 'bowling' && (
         <BowlingGame
           players={room.players}
+          mapId={currentMapId}
           latestSensorEvent={latestSensorEvent}
           onSyncTurn={onSyncTurn}
           onFinishGame={onFinishGame}
@@ -78,6 +81,7 @@ export function TvGameStage({
         <SmashCourtGame
           players={room.players}
           sport={room.smashSport}
+          mapId={currentMapId}
           latestSensorEvent={latestSensorEvent}
           onFinishGame={onFinishGame}
           onTriggerHaptic={onTriggerHaptic}
@@ -87,6 +91,7 @@ export function TvGameStage({
       {room.selectedGame === 'racing' && (
         <PocketGpGame
           players={room.players}
+          mapId={currentMapId}
           latestSensorEvent={latestSensorEvent}
           onFinishGame={onFinishGame}
           onTriggerHaptic={onTriggerHaptic}
@@ -96,6 +101,7 @@ export function TvGameStage({
       {room.selectedGame === 'fishing' && (
         <LakeFishingGame
           players={room.players}
+          mapId={currentMapId}
           latestSensorEvent={latestSensorEvent}
           onFinishGame={onFinishGame}
           onTriggerHaptic={onTriggerHaptic}
@@ -103,11 +109,12 @@ export function TvGameStage({
         />
       )}
 
-      {room.selectedGame === 'quiz' && <FamilyQuizGame room={room} />}
+      {room.selectedGame === 'quiz' && <FamilyQuizGame room={room} mapId={currentMapId} />}
 
       {room.selectedGame === 'golf' && (
         <GolfGame
           players={room.players}
+          mapId={currentMapId}
           latestSensorEvent={latestSensorEvent}
           onSyncTurn={onSyncTurn}
           onFinishGame={onFinishGame}
@@ -118,6 +125,7 @@ export function TvGameStage({
       {room.selectedGame === 'soccer' && (
         <SoccerGame
           players={room.players}
+          mapId={currentMapId}
           latestSensorEvent={latestSensorEvent}
           onSyncTurn={onSyncTurn}
           onFinishGame={onFinishGame}
@@ -128,6 +136,7 @@ export function TvGameStage({
       {room.selectedGame === 'basketball' && (
         <BasketballGame
           players={room.players}
+          mapId={currentMapId}
           latestSensorEvent={latestSensorEvent}
           onFinishGame={onFinishGame}
           onTriggerHaptic={onTriggerHaptic}

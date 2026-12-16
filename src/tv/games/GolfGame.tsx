@@ -13,6 +13,7 @@ import {
 
 interface GolfGameProps {
   players: Player[];
+  mapId?: string;
   latestSensorEvent: SensorEventPayload | null;
   onSyncTurn: (activePlayerId: string | null, scores: Record<string, number>) => void;
   onFinishGame: (finalScores: Record<string, { score: number; stats?: Record<string, number> }>) => void;
@@ -28,38 +29,121 @@ interface GolfCourseHole {
   windX: number;
 }
 
-const HOLES: GolfCourseHole[] = [
-  {
-    par: 2,
-    tee: { x: 500, y: 515 },
-    cup: { x: 500, y: 120 },
-    bunkers: [{ x: 365, y: 270, rx: 68, ry: 42 }],
-    walls: [{ x: 420, y: 340, w: 160, h: 16 }],
-    windX: 0,
-  },
-  {
-    par: 3,
-    tee: { x: 250, y: 505 },
-    cup: { x: 750, y: 135 },
-    bunkers: [
-      { x: 510, y: 310, rx: 75, ry: 48 },
-      { x: 640, y: 195, rx: 52, ry: 34 },
-    ],
-    walls: [{ x: 460, y: 165, w: 18, h: 155 }],
-    windX: 16,
-  },
-  {
-    par: 3,
-    tee: { x: 760, y: 510 },
-    cup: { x: 250, y: 125 },
-    bunkers: [{ x: 470, y: 260, rx: 85, ry: 52 }],
-    walls: [
-      { x: 340, y: 365, w: 190, h: 16 },
-      { x: 520, y: 175, w: 180, h: 16 },
-    ],
-    windX: -20,
-  },
-];
+const COURSE_MAPS: Record<string, GolfCourseHole[]> = {
+  parkland: [
+    {
+      par: 2,
+      tee: { x: 500, y: 515 },
+      cup: { x: 500, y: 120 },
+      bunkers: [{ x: 365, y: 270, rx: 68, ry: 42 }],
+      walls: [{ x: 420, y: 340, w: 160, h: 16 }],
+      windX: 0,
+    },
+    {
+      par: 3,
+      tee: { x: 250, y: 505 },
+      cup: { x: 750, y: 135 },
+      bunkers: [
+        { x: 510, y: 310, rx: 75, ry: 48 },
+        { x: 640, y: 195, rx: 52, ry: 34 },
+      ],
+      walls: [{ x: 460, y: 165, w: 18, h: 155 }],
+      windX: 16,
+    },
+    {
+      par: 3,
+      tee: { x: 760, y: 510 },
+      cup: { x: 250, y: 125 },
+      bunkers: [{ x: 470, y: 260, rx: 85, ry: 52 }],
+      walls: [
+        { x: 340, y: 365, w: 190, h: 16 },
+        { x: 520, y: 175, w: 180, h: 16 },
+      ],
+      windX: -20,
+    },
+  ],
+  desert: [
+    {
+      par: 2,
+      tee: { x: 300, y: 510 },
+      cup: { x: 700, y: 135 },
+      bunkers: [
+        { x: 500, y: 315, rx: 95, ry: 52 },
+        { x: 330, y: 210, rx: 55, ry: 36 },
+      ],
+      walls: [{ x: 520, y: 210, w: 170, h: 16 }],
+      windX: 18,
+    },
+    {
+      par: 3,
+      tee: { x: 730, y: 510 },
+      cup: { x: 270, y: 135 },
+      bunkers: [
+        { x: 420, y: 375, rx: 85, ry: 48 },
+        { x: 570, y: 215, rx: 88, ry: 48 },
+      ],
+      walls: [
+        { x: 495, y: 245, w: 18, h: 160 },
+        { x: 260, y: 275, w: 135, h: 16 },
+      ],
+      windX: -22,
+    },
+    {
+      par: 3,
+      tee: { x: 500, y: 520 },
+      cup: { x: 500, y: 110 },
+      bunkers: [
+        { x: 350, y: 315, rx: 78, ry: 55 },
+        { x: 650, y: 315, rx: 78, ry: 55 },
+        { x: 500, y: 215, rx: 55, ry: 32 },
+      ],
+      walls: [
+        { x: 380, y: 165, w: 16, h: 120 },
+        { x: 604, y: 165, w: 16, h: 120 },
+      ],
+      windX: 25,
+    },
+  ],
+  night: [
+    {
+      par: 3,
+      tee: { x: 240, y: 515 },
+      cup: { x: 760, y: 130 },
+      bunkers: [{ x: 500, y: 330, rx: 72, ry: 42 }],
+      walls: [
+        { x: 370, y: 140, w: 18, h: 240 },
+        { x: 600, y: 230, w: 18, h: 240 },
+      ],
+      windX: -14,
+    },
+    {
+      par: 3,
+      tee: { x: 760, y: 505 },
+      cup: { x: 240, y: 130 },
+      bunkers: [
+        { x: 600, y: 265, rx: 64, ry: 40 },
+        { x: 400, y: 365, rx: 64, ry: 40 },
+      ],
+      walls: [
+        { x: 250, y: 265, w: 210, h: 16 },
+        { x: 520, y: 365, w: 200, h: 16 },
+      ],
+      windX: 24,
+    },
+    {
+      par: 3,
+      tee: { x: 500, y: 520 },
+      cup: { x: 500, y: 115 },
+      bunkers: [{ x: 500, y: 315, rx: 95, ry: 44 }],
+      walls: [
+        { x: 350, y: 390, w: 140, h: 16 },
+        { x: 510, y: 245, w: 140, h: 16 },
+        { x: 350, y: 185, w: 110, h: 16 },
+      ],
+      windX: -26,
+    },
+  ],
+};
 
 const COURSE_SCALE = 0.04;
 function gx(nx: number): number {
@@ -71,6 +155,7 @@ function gz(ny: number): number {
 
 export function GolfGame({
   players,
+  mapId = 'parkland',
   latestSensorEvent,
   onSyncTurn,
   onFinishGame,
@@ -95,9 +180,13 @@ export function GolfGame({
           },
         ];
 
+  const courseHoles = COURSE_MAPS[mapId] ?? COURSE_MAPS.parkland;
+  const courseHolesRef = useRef(courseHoles);
+  courseHolesRef.current = courseHoles;
+
   const [hud, setHud] = useState({
     hole: 1,
-    par: HOLES[0].par,
+    par: courseHoles[0].par,
     strokes: 0,
     activePlayerName: roster[0].nickname,
     activePlayerColor: roster[0].color,
@@ -113,7 +202,7 @@ export function GolfGame({
     phase: 'aiming' as 'aiming' | 'rolling' | 'holed' | 'done',
     holedTimer: 0,
     bannerText: 'Atur Arah & Ayun Putter!',
-    ball: { x: HOLES[0].tee.x, y: HOLES[0].tee.y, vx: 0, vy: 0 },
+    ball: { x: courseHoles[0].tee.x, y: courseHoles[0].tee.y, vx: 0, vy: 0 },
     scores: Object.fromEntries(roster.map((p) => [p.id, 0])) as Record<string, number>,
     holeInOnes: Object.fromEntries(roster.map((p) => [p.id, 0])) as Record<string, number>,
     holeDirty: true,
@@ -125,7 +214,7 @@ export function GolfGame({
   const strikeBall = (aimAngleDeg: number, power: number) => {
     const sim = simRef.current;
     if (sim.phase !== 'aiming') return;
-    const hole = HOLES[sim.holeIdx];
+    const hole = courseHolesRef.current[sim.holeIdx];
     const baseAngle = Math.atan2(hole.cup.y - sim.ball.y, hole.cup.x - sim.ball.x);
     const rad = baseAngle + (aimAngleDeg * Math.PI) / 180;
     const speed = 190 + power * 520;
@@ -175,9 +264,84 @@ export function GolfGame({
     const mount = mountRef.current;
     if (!mount) return;
 
+    const activeHoles = courseHolesRef.current;
+    const sim = simRef.current;
+    sim.holeIdx = 0;
+    sim.playerIdx = 0;
+    sim.aimAngle = 0;
+    sim.strokes = 0;
+    sim.phase = 'aiming';
+    sim.ball = { x: activeHoles[0].tee.x, y: activeHoles[0].tee.y, vx: 0, vy: 0 };
+    sim.holeDirty = true;
+    setHud((prev) => ({
+      ...prev,
+      hole: 1,
+      par: activeHoles[0].par,
+      strokes: 0,
+      bannerText: 'Atur Arah & Ayun Putter!',
+    }));
+
+    const theme =
+      mapId === 'desert'
+        ? {
+            bgColor: 0x451a03,
+            hemiSky: 0xfde68a,
+            hemiGround: 0x78350f,
+            sunColor: 0xffedd5,
+            outerColor: '#92400e',
+            turfA: '#65a30d',
+            turfB: '#84cc16',
+            borderColor: '#fcd34d',
+            borderEmissive: '#000000',
+            greenColor: '#84cc16',
+            cupRimColor: '#fef3c7',
+            pennantColor: '#f97316',
+            wallColor: '#b45309',
+            capColor: '#fde68a',
+            sandColor: '#fde047',
+            sandRimColor: '#d97706',
+          }
+        : mapId === 'night'
+        ? {
+            bgColor: 0x050816,
+            hemiSky: 0x67e8f9,
+            hemiGround: 0x0f172a,
+            sunColor: 0x93c5fd,
+            outerColor: '#090d1f',
+            turfA: '#065f46',
+            turfB: '#047857',
+            borderColor: '#22d3ee',
+            borderEmissive: '#06b6d4',
+            greenColor: '#10b981',
+            cupRimColor: '#22d3ee',
+            pennantColor: '#f43f5e',
+            wallColor: '#1e1b4b',
+            capColor: '#22d3ee',
+            sandColor: '#fcd34d',
+            sandRimColor: '#a855f7',
+          }
+        : {
+            bgColor: 0x0f2e24,
+            hemiSky: 0xfde68a,
+            hemiGround: 0x064e3b,
+            sunColor: 0xfff3d1,
+            outerColor: '#064e3b',
+            turfA: '#15803d',
+            turfB: '#16a34a',
+            borderColor: '#a7f3d0',
+            borderEmissive: '#000000',
+            greenColor: '#22c55e',
+            cupRimColor: '#f8fafc',
+            pennantColor: '#ef4444',
+            wallColor: '#92400e',
+            capColor: '#fde68a',
+            sandColor: '#fde68a',
+            sandRimColor: '#d97706',
+          };
+
     const studio = createStudioScene(mount, {
       fov: 46,
-      bgColor: 0x0f2e24,
+      bgColor: theme.bgColor,
       fogNear: 38,
       fogFar: 115,
       exposure: 1.15,
@@ -185,10 +349,10 @@ export function GolfGame({
     });
     const { scene, camera, maxAnisotropy } = studio;
 
-    const hemi = new THREE.HemisphereLight(0xfde68a, 0x064e3b, 0.85);
+    const hemi = new THREE.HemisphereLight(theme.hemiSky, theme.hemiGround, 0.85);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff3d1, 1.9);
+    const sun = new THREE.DirectionalLight(theme.sunColor, 1.9);
     sun.position.set(16, 26, 14);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -200,12 +364,12 @@ export function GolfGame({
     scene.add(sun);
 
     const shadowTex = createRadialShadowTexture();
-    const fairwayTex = createTurfTexture(maxAnisotropy, '#15803d', '#16a34a', 10, 1, 2);
+    const fairwayTex = createTurfTexture(maxAnisotropy, theme.turfA, theme.turfB, 10, 1, 2);
 
-    // Outer Parkland Rough Terrain
+    // Outer Rough Terrain
     const outerGround = new THREE.Mesh(
       new THREE.PlaneGeometry(180, 180),
-      new THREE.MeshStandardMaterial({ color: '#064e3b', roughness: 0.94 }),
+      new THREE.MeshStandardMaterial({ color: theme.outerColor, roughness: 0.94 }),
     );
     outerGround.rotation.x = -Math.PI / 2;
     outerGround.position.y = -0.06;
@@ -221,8 +385,13 @@ export function GolfGame({
     fairway.receiveShadow = true;
     scene.add(fairway);
 
-    // Fairway Border Rails (Beveled Wooden Trim around Course Perimeter)
-    const borderMat = new THREE.MeshStandardMaterial({ color: '#a7f3d0', roughness: 0.5 });
+    // Fairway Border Rails
+    const borderMat = new THREE.MeshStandardMaterial({
+      color: theme.borderColor,
+      emissive: theme.borderEmissive,
+      emissiveIntensity: mapId === 'night' ? 0.9 : 0,
+      roughness: 0.45,
+    });
     for (const [bw, bl, bx, bz] of [
       [31.2, 0.35, 0, -10.3],
       [31.2, 0.35, 0, 10.3],
@@ -235,20 +404,56 @@ export function GolfGame({
       scene.add(rail);
     }
 
-    // Perimeter Pine Grove
-    const treeSpots: { x: number; y: number; z: number; scale?: number }[] = [];
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      treeSpots.push({
-        x: Math.cos(a) * 23,
-        y: -0.05,
-        z: Math.sin(a) * 16,
-        scale: 1.0 + (i % 3) * 0.25,
+    // Map-Specific Perimeter Scenery
+    if (mapId === 'desert') {
+      const cactusMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.85 });
+      const mesaMat = new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.92 });
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        const px = Math.cos(a) * 23;
+        const pz = Math.sin(a) * 16;
+        if (i % 3 === 0) {
+          const mesa = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.6, 4.2, 7), mesaMat);
+          mesa.position.set(px, 2.0, pz);
+          scene.add(mesa);
+        } else {
+          const cactus = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 2.6, 8), cactusMat);
+          cactus.position.set(px, 1.25, pz);
+          scene.add(cactus);
+        }
+      }
+    } else if (mapId === 'night') {
+      const pylonMat = new THREE.MeshStandardMaterial({ color: '#1e1b4b', roughness: 0.4 });
+      const pylonGlow = new THREE.MeshStandardMaterial({
+        color: '#22d3ee',
+        emissive: '#06b6d4',
+        emissiveIntensity: 1.5,
       });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const px = Math.cos(a) * 21.5;
+        const pz = Math.sin(a) * 14.5;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 3.2, 8), pylonMat);
+        post.position.set(px, 1.5, pz);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), pylonGlow);
+        orb.position.set(px, 3.2, pz);
+        scene.add(post, orb);
+      }
+    } else {
+      const treeSpots: { x: number; y: number; z: number; scale?: number }[] = [];
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        treeSpots.push({
+          x: Math.cos(a) * 23,
+          y: -0.05,
+          z: Math.sin(a) * 16,
+          scale: 1.0 + (i % 3) * 0.25,
+        });
+      }
+      createPineTreeInstanced(scene, treeSpots);
     }
-    createPineTreeInstanced(scene, treeSpots);
 
-    // Dynamic Hole Container (Putting Green, Bunkers, Wooden Bumpers, Cup & Flag)
+    // Dynamic Hole Container (Putting Green, Bunkers, Bumpers, Cup & Flag)
     const holeGroup = new THREE.Group();
     scene.add(holeGroup);
 
@@ -263,13 +468,13 @@ export function GolfGame({
       // Putting Green Circle
       const green = new THREE.Mesh(
         new THREE.CylinderGeometry(3.0, 3.05, 0.04, 28),
-        new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.72 }),
+        new THREE.MeshStandardMaterial({ color: theme.greenColor, roughness: 0.72 }),
       );
       green.position.set(gx(hole.cup.x), 0.015, gz(hole.cup.y));
       green.receiveShadow = true;
       holeGroup.add(green);
 
-      // Cup Hole + White Rim Collar
+      // Cup Hole + Rim Collar
       const cup = new THREE.Mesh(
         new THREE.CylinderGeometry(0.52, 0.52, 0.06, 20),
         new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 }),
@@ -279,7 +484,12 @@ export function GolfGame({
 
       const cupRim = new THREE.Mesh(
         new THREE.TorusGeometry(0.52, 0.04, 8, 22),
-        new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 }),
+        new THREE.MeshStandardMaterial({
+          color: theme.cupRimColor,
+          emissive: mapId === 'night' ? '#06b6d4' : '#000000',
+          emissiveIntensity: mapId === 'night' ? 1.2 : 0,
+          roughness: 0.3,
+        }),
       );
       cupRim.rotation.x = Math.PI / 2;
       cupRim.position.set(gx(hole.cup.x), 0.045, gz(hole.cup.y));
@@ -297,7 +507,12 @@ export function GolfGame({
       while (flagCloth.children.length > 0) flagCloth.remove(flagCloth.children[0]);
       const pennant = new THREE.Mesh(
         new THREE.ConeGeometry(0.45, 0.95, 3),
-        new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.65 }),
+        new THREE.MeshStandardMaterial({
+          color: theme.pennantColor,
+          emissive: mapId === 'night' ? theme.pennantColor : '#000000',
+          emissiveIntensity: mapId === 'night' ? 0.8 : 0,
+          roughness: 0.65,
+        }),
       );
       pennant.rotation.z = -Math.PI / 2;
       pennant.scale.set(1, 1, 0.15);
@@ -307,8 +522,8 @@ export function GolfGame({
       holeGroup.add(flagCloth);
 
       // Sand Bunkers
-      const sandMat = new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.92 });
-      const sandRimMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.88 });
+      const sandMat = new THREE.MeshStandardMaterial({ color: theme.sandColor, roughness: 0.92 });
+      const sandRimMat = new THREE.MeshStandardMaterial({ color: theme.sandRimColor, roughness: 0.88 });
       for (const s of hole.bunkers) {
         const bunker = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.04, 24), sandMat);
         bunker.scale.set(s.rx * COURSE_SCALE, 1, s.ry * COURSE_SCALE);
@@ -323,9 +538,14 @@ export function GolfGame({
         holeGroup.add(rim);
       }
 
-      // Beveled Wooden Wall Bumpers
-      const wallMat = new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.68 });
-      const capMat = new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.45 });
+      // Beveled Wall Bumpers
+      const wallMat = new THREE.MeshStandardMaterial({ color: theme.wallColor, roughness: 0.68 });
+      const capMat = new THREE.MeshStandardMaterial({
+        color: theme.capColor,
+        emissive: mapId === 'night' ? '#06b6d4' : '#000000',
+        emissiveIntensity: mapId === 'night' ? 0.7 : 0,
+        roughness: 0.45,
+      });
       for (const wall of hole.walls) {
         const w = wall.w * COURSE_SCALE;
         const l = wall.h * COURSE_SCALE;
@@ -374,18 +594,18 @@ export function GolfGame({
     const camLook = new THREE.Vector3(0, 0, 0);
 
     studio.startLoop((dt, elapsed) => {
-      const sim = simRef.current;
-      const hole = HOLES[sim.holeIdx];
+      const simState = simRef.current;
+      const hole = activeHoles[simState.holeIdx];
 
-      if (sim.holeDirty) {
+      if (simState.holeDirty) {
         rebuildHoleGeometry(hole);
-        sim.holeDirty = false;
+        simState.holeDirty = false;
       }
 
       flagCloth.rotation.y = Math.sin(elapsed * 4.5) * 0.22 + (hole.windX > 0 ? 0.2 : hole.windX < 0 ? -0.2 : 0);
 
-      if (sim.phase === 'rolling') {
-        const b = sim.ball;
+      if (simState.phase === 'rolling') {
+        const b = simState.ball;
         b.vx += hole.windX * 0.65 * dt;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
@@ -441,26 +661,26 @@ export function GolfGame({
           b.y = hole.cup.y;
           b.vx = 0;
           b.vy = 0;
-          sim.phase = 'holed';
-          sim.holedTimer = 1.6;
+          simState.phase = 'holed';
+          simState.holedTimer = 1.6;
 
-          const active = roster[sim.playerIdx];
+          const active = roster[simState.playerIdx];
           const pts =
-            sim.strokes === 1
+            simState.strokes === 1
               ? 400
-              : sim.strokes <= hole.par
+              : simState.strokes <= hole.par
               ? 280
-              : sim.strokes === hole.par + 1
+              : simState.strokes === hole.par + 1
               ? 180
               : 100;
-          sim.scores[active.id] += pts;
-          if (sim.strokes === 1) {
-            sim.holeInOnes[active.id] += 1;
-            sim.bannerText = `HOLE IN ONE! +${pts}`;
-          } else if (sim.strokes < hole.par) {
-            sim.bannerText = `BIRDIE! +${pts}`;
+          simState.scores[active.id] += pts;
+          if (simState.strokes === 1) {
+            simState.holeInOnes[active.id] += 1;
+            simState.bannerText = `HOLE IN ONE! +${pts}`;
+          } else if (simState.strokes < hole.par) {
+            simState.bannerText = `BIRDIE! +${pts}`;
           } else {
-            sim.bannerText = `MASUK! +${pts}`;
+            simState.bannerText = `MASUK! +${pts}`;
           }
           soundEngine.playGolfCup();
           particles.burst(gx(hole.cup.x), 0.5, gz(hole.cup.y), '#fde047', 22, 6.5);
@@ -469,85 +689,85 @@ export function GolfGame({
           }
           setHud((prev) => ({
             ...prev,
-            bannerText: sim.bannerText,
-            scores: { ...sim.scores },
+            bannerText: simState.bannerText,
+            scores: { ...simState.scores },
           }));
         } else if (speed < 12) {
           b.vx = 0;
           b.vy = 0;
-          if (sim.strokes >= 6) {
-            sim.phase = 'holed';
-            sim.holedTimer = 1.2;
-            const active = roster[sim.playerIdx];
-            sim.scores[active.id] += 60;
-            sim.bannerText = 'Maksimal Pukulan (+60)';
+          if (simState.strokes >= 6) {
+            simState.phase = 'holed';
+            simState.holedTimer = 1.2;
+            const active = roster[simState.playerIdx];
+            simState.scores[active.id] += 60;
+            simState.bannerText = 'Maksimal Pukulan (+60)';
           } else {
-            sim.phase = 'aiming';
-            sim.aimAngle = 0;
-            sim.bannerText = `Pukulan #${sim.strokes + 1}`;
+            simState.phase = 'aiming';
+            simState.aimAngle = 0;
+            simState.bannerText = `Pukulan #${simState.strokes + 1}`;
           }
-          setHud((prev) => ({ ...prev, bannerText: sim.bannerText, scores: { ...sim.scores } }));
+          setHud((prev) => ({ ...prev, bannerText: simState.bannerText, scores: { ...simState.scores } }));
         }
-      } else if (sim.phase === 'holed') {
-        sim.holedTimer -= dt;
-        if (sim.holedTimer <= 0) {
-          sim.strokes = 0;
-          sim.aimAngle = 0;
-          if (sim.playerIdx + 1 < roster.length) {
-            sim.playerIdx += 1;
-            const nextH = HOLES[sim.holeIdx];
-            sim.ball = { x: nextH.tee.x, y: nextH.tee.y, vx: 0, vy: 0 };
-            sim.phase = 'aiming';
-            sim.bannerText = `Giliran ${roster[sim.playerIdx].nickname}`;
-          } else if (sim.holeIdx + 1 < HOLES.length) {
-            sim.holeIdx += 1;
-            sim.playerIdx = 0;
-            const nextH = HOLES[sim.holeIdx];
-            sim.ball = { x: nextH.tee.x, y: nextH.tee.y, vx: 0, vy: 0 };
-            sim.phase = 'aiming';
-            sim.holeDirty = true;
-            sim.bannerText = `Hole ${sim.holeIdx + 1} · Par ${nextH.par}`;
+      } else if (simState.phase === 'holed') {
+        simState.holedTimer -= dt;
+        if (simState.holedTimer <= 0) {
+          simState.strokes = 0;
+          simState.aimAngle = 0;
+          if (simState.playerIdx + 1 < roster.length) {
+            simState.playerIdx += 1;
+            const nextH = activeHoles[simState.holeIdx];
+            simState.ball = { x: nextH.tee.x, y: nextH.tee.y, vx: 0, vy: 0 };
+            simState.phase = 'aiming';
+            simState.bannerText = `Giliran ${roster[simState.playerIdx].nickname}`;
+          } else if (simState.holeIdx + 1 < activeHoles.length) {
+            simState.holeIdx += 1;
+            simState.playerIdx = 0;
+            const nextH = activeHoles[simState.holeIdx];
+            simState.ball = { x: nextH.tee.x, y: nextH.tee.y, vx: 0, vy: 0 };
+            simState.phase = 'aiming';
+            simState.holeDirty = true;
+            simState.bannerText = `Hole ${simState.holeIdx + 1} · Par ${nextH.par}`;
           } else {
-            sim.phase = 'done';
+            simState.phase = 'done';
             const finalScores: Record<string, { score: number; stats?: Record<string, number> }> = {};
             roster.forEach((p) => {
               finalScores[p.id] = {
-                score: sim.scores[p.id],
-                stats: { holeInOnes: sim.holeInOnes[p.id] },
+                score: simState.scores[p.id],
+                stats: { holeInOnes: simState.holeInOnes[p.id] },
               };
             });
             callbacksRef.current.onFinishGame(finalScores);
           }
 
-          if (sim.phase !== 'done') {
-            const cur = roster[sim.playerIdx];
+          if (simState.phase !== 'done') {
+            const cur = roster[simState.playerIdx];
             ballStripeMat.color.set(cur.color);
-            callbacksRef.current.onSyncTurn(cur.id, sim.scores);
+            callbacksRef.current.onSyncTurn(cur.id, simState.scores);
             setHud({
-              hole: sim.holeIdx + 1,
-              par: HOLES[sim.holeIdx].par,
+              hole: simState.holeIdx + 1,
+              par: activeHoles[simState.holeIdx].par,
               strokes: 0,
               activePlayerName: cur.nickname,
               activePlayerColor: cur.color,
-              bannerText: sim.bannerText,
-              scores: { ...sim.scores },
+              bannerText: simState.bannerText,
+              scores: { ...simState.scores },
             });
           }
         }
       }
 
       // Sync 3D Ball & Aim Dots
-      const bx = gx(sim.ball.x);
-      const bz = gz(sim.ball.y);
-      ballGroup.visible = sim.phase !== 'holed';
+      const bx = gx(simState.ball.x);
+      const bz = gz(simState.ball.y);
+      ballGroup.visible = simState.phase !== 'holed';
       ballGroup.position.set(bx, 0, bz);
-      ballMesh.rotation.z -= sim.ball.vx * dt * 0.08;
-      ballMesh.rotation.x += sim.ball.vy * dt * 0.08;
+      ballMesh.rotation.z -= simState.ball.vx * dt * 0.08;
+      ballMesh.rotation.x += simState.ball.vy * dt * 0.08;
 
-      aimDots.visible = sim.phase === 'aiming';
+      aimDots.visible = simState.phase === 'aiming';
       if (aimDots.visible) {
-        const baseAngle = Math.atan2(hole.cup.y - sim.ball.y, hole.cup.x - sim.ball.x);
-        const rad = baseAngle + (sim.aimAngle * Math.PI) / 180;
+        const baseAngle = Math.atan2(hole.cup.y - simState.ball.y, hole.cup.x - simState.ball.x);
+        const rad = baseAngle + (simState.aimAngle * Math.PI) / 180;
         for (let k = 0; k < 10; k++) {
           const dist = 0.7 + k * 0.55;
           aimDummy.position.set(
@@ -581,7 +801,7 @@ export function GolfGame({
     return () => {
       studio.dispose();
     };
-  }, []);
+  }, [mapId]);
 
   return (
     <div className="relative w-full h-full">
@@ -594,7 +814,7 @@ export function GolfGame({
         />
         <div>
           <div className="text-xs text-slate-400">
-            Hole {hud.hole}/{HOLES.length} · Par {hud.par} · Pukulan {hud.strokes}
+            Hole {hud.hole}/{courseHoles.length} · Par {hud.par} · Pukulan {hud.strokes}
           </div>
           <div className="font-display font-bold text-base text-white">
             Giliran {hud.activePlayerName}

@@ -13,6 +13,7 @@ import {
 
 interface PocketGpGameProps {
   players: Player[];
+  mapId?: string;
   latestSensorEvent: SensorEventPayload | null;
   onFinishGame: (finalScores: Record<string, { score: number; stats?: Record<string, number> }>) => void;
   onTriggerHaptic: (playerId: string, pattern: number | number[]) => void;
@@ -38,16 +39,89 @@ interface Kart {
 
 const TOTAL_LAPS = 3;
 
-const TRACK_WAYPOINTS = [
-  { x: 500, y: 500 },
-  { x: 820, y: 480 },
-  { x: 860, y: 240 },
-  { x: 700, y: 120 },
-  { x: 500, y: 190 },
-  { x: 290, y: 110 },
-  { x: 140, y: 240 },
-  { x: 180, y: 480 },
-];
+const TRACK_MAPS: Record<
+  string,
+  {
+    waypoints: { x: number; y: number }[];
+    skyColor: number;
+    hemiTop: number;
+    hemiBottom: number;
+    sunColor: number;
+    groundA: string;
+    groundB: string;
+    kerbA: string;
+    kerbB: string;
+    roadColor: string;
+    scenery: 'pine' | 'canyon' | 'frost';
+  }
+> = {
+  meadow: {
+    waypoints: [
+      { x: 500, y: 500 },
+      { x: 820, y: 480 },
+      { x: 860, y: 240 },
+      { x: 700, y: 120 },
+      { x: 500, y: 190 },
+      { x: 290, y: 110 },
+      { x: 140, y: 240 },
+      { x: 180, y: 480 },
+    ],
+    skyColor: 0x60a5fa,
+    hemiTop: 0xdbeafe,
+    hemiBottom: 0x166534,
+    sunColor: 0xfff1cc,
+    groundA: '#15803d',
+    groundB: '#166534',
+    kerbA: '#ef4444',
+    kerbB: '#f8fafc',
+    roadColor: '#334155',
+    scenery: 'pine',
+  },
+  canyon: {
+    waypoints: [
+      { x: 500, y: 505 },
+      { x: 845, y: 490 },
+      { x: 890, y: 270 },
+      { x: 750, y: 115 },
+      { x: 530, y: 135 },
+      { x: 330, y: 255 },
+      { x: 155, y: 135 },
+      { x: 120, y: 440 },
+    ],
+    skyColor: 0xfb923c,
+    hemiTop: 0xfed7aa,
+    hemiBottom: 0x7c2d12,
+    sunColor: 0xffedd5,
+    groundA: '#c2410c',
+    groundB: '#9a3412',
+    kerbA: '#f59e0b',
+    kerbB: '#fef3c7',
+    roadColor: '#44403c',
+    scenery: 'canyon',
+  },
+  frost: {
+    waypoints: [
+      { x: 500, y: 500 },
+      { x: 810, y: 470 },
+      { x: 875, y: 180 },
+      { x: 640, y: 115 },
+      { x: 490, y: 285 },
+      { x: 340, y: 115 },
+      { x: 125, y: 200 },
+      { x: 190, y: 475 },
+    ],
+    skyColor: 0x93c5fd,
+    hemiTop: 0xf0f9ff,
+    hemiBottom: 0x64748b,
+    sunColor: 0xe0f2fe,
+    groundA: '#e2e8f0',
+    groundB: '#cbd5e1',
+    kerbA: '#0284c7',
+    kerbB: '#f8fafc',
+    roadColor: '#475569',
+    scenery: 'frost',
+  },
+};
 
 const WORLD_SCALE = 0.14;
 function toWorldX(nx: number): number {
@@ -189,11 +263,13 @@ function buildRibbonTrackGeometry(
 
 export function PocketGpGame({
   players,
+  mapId = 'meadow',
   latestSensorEvent,
   onFinishGame,
   onTriggerHaptic,
 }: PocketGpGameProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const trackDef = TRACK_MAPS[mapId] ?? TRACK_MAPS.meadow;
   const roster =
     players.length > 0
       ? players.slice(0, 4)
@@ -306,9 +382,12 @@ export function PocketGpGame({
     const mount = mountRef.current;
     if (!mount) return;
 
+    const activeMap = TRACK_MAPS[mapId] ?? TRACK_MAPS.meadow;
+    const waypoints = activeMap.waypoints;
+
     const studio = createStudioScene(mount, {
       fov: 58,
-      bgColor: 0x60a5fa,
+      bgColor: activeMap.skyColor,
       fogNear: 75,
       fogFar: 210,
       exposure: 1.08,
@@ -317,10 +396,10 @@ export function PocketGpGame({
     const { scene, camera, maxAnisotropy } = studio;
 
     // Warm Sun + Cool Sky Hemisphere Lighting
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x166534, 0.9);
+    const hemi = new THREE.HemisphereLight(activeMap.hemiTop, activeMap.hemiBottom, 0.9);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff1cc, 1.9);
+    const sun = new THREE.DirectionalLight(activeMap.sunColor, 1.9);
     sun.position.set(35, 55, 25);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
@@ -333,9 +412,9 @@ export function PocketGpGame({
     scene.add(sun);
 
     const shadowTex = createRadialShadowTexture();
-    const grassTex = createTurfTexture(maxAnisotropy, '#15803d', '#166534', 12, 14, 14);
+    const grassTex = createTurfTexture(maxAnisotropy, activeMap.groundA, activeMap.groundB, 12, 14, 14);
 
-    // Extensive rolling infield & horizon grass terrain
+    // Extensive rolling infield & horizon terrain
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(360, 360),
       new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.92, metalness: 0.02 }),
@@ -345,7 +424,7 @@ export function PocketGpGame({
     scene.add(ground);
 
     // Smooth Closed 3D Circuit Curve
-    const curvePts = TRACK_WAYPOINTS.map((wp) => new THREE.Vector3(toWorldX(wp.x), 0, toWorldZ(wp.y)));
+    const curvePts = waypoints.map((wp) => new THREE.Vector3(toWorldX(wp.x), 0, toWorldZ(wp.y)));
     const trackCurve = new THREE.CatmullRomCurve3(curvePts, true, 'catmullrom', 0.5);
 
     // Procedural Asphalt & Kerb Textures
@@ -353,9 +432,9 @@ export function PocketGpGame({
     kerbCanvas.width = 128;
     kerbCanvas.height = 128;
     const kctx = kerbCanvas.getContext('2d')!;
-    kctx.fillStyle = '#ef4444';
+    kctx.fillStyle = activeMap.kerbA;
     kctx.fillRect(0, 0, 128, 64);
-    kctx.fillStyle = '#f8fafc';
+    kctx.fillStyle = activeMap.kerbB;
     kctx.fillRect(0, 64, 128, 64);
     const kerbTex = new THREE.CanvasTexture(kerbCanvas);
     kerbTex.colorSpace = THREE.SRGBColorSpace;
@@ -367,7 +446,7 @@ export function PocketGpGame({
     roadCanvas.width = 256;
     roadCanvas.height = 256;
     const rctx = roadCanvas.getContext('2d')!;
-    rctx.fillStyle = '#334155';
+    rctx.fillStyle = activeMap.roadColor;
     rctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 1200; i++) {
       rctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
@@ -432,8 +511,12 @@ export function PocketGpGame({
     finishLine.position.set(startX, 0.06, startZ);
     scene.add(finishLine);
 
-    // Stepped Grandstand & Perimeter Pine Forest (natural outdoor boundary)
-    const standColors = ['#334155', '#1d4ed8', '#1e293b'];
+    // Stepped Grandstand & Map-Specific Natural Props
+    const standColors = activeMap.scenery === 'canyon'
+      ? ['#78350f', '#ea580c', '#451a03']
+      : activeMap.scenery === 'frost'
+      ? ['#1e293b', '#0284c7', '#334155']
+      : ['#334155', '#1d4ed8', '#1e293b'];
     for (let t = 0; t < 3; t++) {
       const stand = new THREE.Mesh(
         new THREE.BoxGeometry(22, 1.4 + t * 1.3, 2.2),
@@ -444,19 +527,48 @@ export function PocketGpGame({
       scene.add(stand);
     }
 
-    const treeSpots: { x: number; y: number; z: number; scale?: number }[] = [];
-    for (let i = 0; i < 42; i++) {
-      const a = (i / 42) * Math.PI * 2;
-      const r = 68 + (i % 5) * 9;
-      treeSpots.push({ x: Math.cos(a) * r * 1.15, y: 0, z: Math.sin(a) * r * 0.75, scale: 1.3 + (i % 3) * 0.35 });
+    if (activeMap.scenery === 'canyon') {
+      const mesaMat = new THREE.MeshStandardMaterial({ color: '#9a3412', roughness: 0.9 });
+      const rockMat = new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.92 });
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const r = 68 + (i % 4) * 10;
+        const h = 4 + (i % 5) * 2.4;
+        const mesa = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.2, h, 7), i % 2 === 0 ? mesaMat : rockMat);
+        mesa.position.set(Math.cos(a) * r * 1.15, h / 2, Math.sin(a) * r * 0.75);
+        mesa.castShadow = true;
+        scene.add(mesa);
+      }
+      // Infield canyon rocks
+      for (const [rx, rz, rh] of [[-12, 2, 5.5], [14, -4, 4.2], [0, -2, 6.2]]) {
+        const rock = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 3.0, rh, 7), mesaMat);
+        rock.position.set(rx, rh / 2, rz);
+        rock.castShadow = true;
+        scene.add(rock);
+      }
+    } else {
+      const treeSpots: { x: number; y: number; z: number; scale?: number }[] = [];
+      for (let i = 0; i < 42; i++) {
+        const a = (i / 42) * Math.PI * 2;
+        const r = 68 + (i % 5) * 9;
+        treeSpots.push({ x: Math.cos(a) * r * 1.15, y: 0, z: Math.sin(a) * r * 0.75, scale: 1.3 + (i % 3) * 0.35 });
+      }
+      treeSpots.push(
+        { x: 0, y: 0, z: 3, scale: 1.5 },
+        { x: -16, y: 0, z: -2, scale: 1.3 },
+        { x: 16, y: 0, z: -1, scale: 1.4 },
+      );
+      createPineTreeInstanced(scene, treeSpots);
+
+      if (activeMap.scenery === 'frost') {
+        const iceMat = new THREE.MeshPhysicalMaterial({ color: '#bae6fd', roughness: 0.15, clearcoat: 0.9 });
+        for (const [ix, iz, ih] of [[-12, 5, 4.5], [12, 5, 3.8], [0, -14, 5.2]]) {
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(2.0, ih, 6), iceMat);
+          spire.position.set(ix, ih / 2, iz);
+          scene.add(spire);
+        }
+      }
     }
-    // Add infield cluster trees safely inside chicane
-    treeSpots.push(
-      { x: 0, y: 0, z: 3, scale: 1.5 },
-      { x: -16, y: 0, z: -2, scale: 1.3 },
-      { x: 16, y: 0, z: -1, scale: 1.4 },
-    );
-    createPineTreeInstanced(scene, treeSpots);
 
     // 4 Composite 3D Karts
     const kartRigList = simRef.current.karts.map((k) => {
@@ -469,9 +581,9 @@ export function PocketGpGame({
 
     const distToTrack = (px: number, py: number) => {
       let minDist = Infinity;
-      for (let i = 0; i < TRACK_WAYPOINTS.length; i++) {
-        const a = TRACK_WAYPOINTS[i];
-        const b = TRACK_WAYPOINTS[(i + 1) % TRACK_WAYPOINTS.length];
+      for (let i = 0; i < waypoints.length; i++) {
+        const a = waypoints[i];
+        const b = waypoints[(i + 1) % waypoints.length];
         const abx = b.x - a.x;
         const aby = b.y - a.y;
         const lenSq = abx * abx + aby * aby;
@@ -502,7 +614,7 @@ export function PocketGpGame({
           if (k.finished) continue;
 
           if (k.isAi) {
-            const targetWp = TRACK_WAYPOINTS[(k.checkpoint * 2 + 1) % TRACK_WAYPOINTS.length];
+            const targetWp = waypoints[(k.checkpoint * 2 + 1) % waypoints.length];
             const desiredAngle = Math.atan2(targetWp.y - k.y, targetWp.x - k.x);
             let diff = desiredAngle - k.angle;
             while (diff > Math.PI) diff -= Math.PI * 2;
@@ -540,7 +652,7 @@ export function PocketGpGame({
           }
 
           const cpIndices = [1, 3, 5, 0];
-          const nextTarget = TRACK_WAYPOINTS[cpIndices[k.checkpoint]];
+          const nextTarget = waypoints[cpIndices[k.checkpoint]];
           if (Math.hypot(k.x - nextTarget.x, k.y - nextTarget.y) < 95) {
             k.checkpoint += 1;
             if (k.checkpoint >= 4) {
@@ -648,7 +760,7 @@ export function PocketGpGame({
     return () => {
       studio.dispose();
     };
-  }, []);
+  }, [mapId]);
 
   return (
     <div className="relative w-full h-full">
