@@ -152,6 +152,22 @@ export function MobileGameControllers({
         const val = smashTiltEnabled ? computeSmashMoveFromTilt(gamma, beta) : 0;
         smashGyroRef.current = val;
         setSmashTiltPreview(val);
+      } else if (room.selectedGame === 'golf') {
+        const angle = Math.round(computeSteeringFromTilt(gamma, 4, 38) * 60);
+        setGolfAngle(angle);
+        onEmitSensor({ type: 'golf_aim', aimAngle: angle });
+      } else if (room.selectedGame === 'bowling') {
+        const aim = Number(computeSteeringFromTilt(gamma, 5, 35).toFixed(2));
+        setAimOffset(aim);
+        onEmitSensor({ type: 'bowling_aim', aimOffset: aim });
+      } else if (room.selectedGame === 'soccer') {
+        const ax = Number(computeSteeringFromTilt(gamma, 5, 35).toFixed(2));
+        setSoccerAimX(ax);
+        onEmitSensor({ type: 'soccer_aim', aimX: ax, aimY: soccerAimY });
+      } else if (room.selectedGame === 'basketball') {
+        const ax = Number(computeSteeringFromTilt(gamma, 5, 35).toFixed(2));
+        setBasketAimX(ax);
+        onEmitSensor({ type: 'basketball_aim', aimX: ax });
       }
     };
 
