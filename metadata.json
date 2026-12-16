@@ -1,0 +1,6 @@
+{
+  "name": "PocketParty TV",
+  "description": "Smart TV motion party game console controlled by family smartphones via QR code without login or app installation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
